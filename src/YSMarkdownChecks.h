@@ -102,6 +102,33 @@ static NSString *const YSCheckSticky = @"  - [x] 买苹果 🍏\n- [ ] 取件  "
     }
 }
 
+// Exercise actual selected glyphs, not just the foreground attribute that
+// AppKit overrides. Both fixtures contain two tasks and no inline markup.
+- (BOOL)checkSelectedTasks:(YSMarkdownTextView *)view {
+    NSString *original = [view.string copy];
+    NSRect box = [view checkboxRectAtIndex:0];
+    [view selectAll:nil];
+    NSPasteboard *board = [NSPasteboard pasteboardWithUniqueName];
+    BOOL copied = [view writeSelectionToPasteboard:board types:view.writablePasteboardTypes] &&
+        [[board stringForType:NSPasteboardTypeString] isEqualToString:original];
+    [board releaseGlobally];
+    __block NSUInteger count = 0;
+    [view.textStorage enumerateAttribute:YSTaskMarker inRange:view.selectedRange options:0
+        usingBlock:^(NSNumber *checked, NSRange marker, BOOL *stop) {
+            if (!checked) return;
+            NSFont *font = [view.textStorage attribute:NSFontAttributeName atIndex:marker.location effectiveRange:NULL];
+            UniChar character = ' ';
+            CGGlyph space;
+            if (!CTFontGetGlyphsForCharacters((__bridge CTFontRef)font, &character, &space, 1)) return;
+            NSRange glyphs = [view.layoutManager glyphRangeForCharacterRange:marker actualCharacterRange:NULL];
+            if (glyphs.length != marker.length) return;
+            for (NSUInteger i = glyphs.location; i < NSMaxRange(glyphs); ++i)
+                if ([view.layoutManager CGGlyphAtIndex:i] != space) return;
+            count++;
+        }];
+    return copied && count == 2 && !NSIsEmptyRect(box) && NSEqualRects(box, [view checkboxRectAtIndex:0]);
+}
+
 - (void)runMarkdownEditingCheck {
     YSMarkdownTextView *view = self.textView;
     NSString *source = @"# 今天 🌊\r\n**粗体** *italic* ~~old~~ `code` [link](https://example.com)\r\n"
@@ -170,6 +197,8 @@ static NSString *const YSCheckSticky = @"  - [x] 买苹果 🍏\n- [ ] 取件  "
     BOOL stayed = top > 0 && [self clickTaskInView:view atIndex:last.location expected:list] &&
         fabs(top-NSMinY(view.visibleRect)) <= 1 && view.selectedRange.location == 0;
     printf("scrolledTask=%d\n", stayed);
+    view.string = @"- [ ] 买橘子\n- [ ] 买香蕉";
+    printf("selectedQuickTasks=%d\n", [self checkSelectedTasks:view]);
     view.string = @"- [x] task";
     view.selectedRange = NSMakeRange(view.string.length, 0);
     NSEvent *shift = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagShift
@@ -182,6 +211,7 @@ static NSString *const YSCheckSticky = @"  - [x] 买苹果 🍏\n- [ ] 取件  "
         [self pinEditor:nil];
         YSMarkdownTextView *sticky = self.stickyNotes.lastObject.textView;
         [self whenEditorIsKey:sticky attempts:50 perform:^{
+            printf("selectedStickyTasks=%d\n", [self checkSelectedTasks:sticky]);
             sticky.selectedRange = NSMakeRange(sticky.string.length, 0);
             [sticky insertText:@"早餐" replacementRange:sticky.selectedRange];
             for (NSNumber *flag in @[@0, @(NSEventModifierFlagCommand)]) {

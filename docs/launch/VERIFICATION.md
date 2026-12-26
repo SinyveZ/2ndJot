@@ -1,3 +1,12 @@
+# 2ndJot 1.7.1 · 复选框选区显示
+
+2026-12-26，macOS 27.2.1，Apple Silicon，SDK 27.3，build 20。
+
+- 在隔离的快捷框和便签复现选中时露出标记。AppKit 可用[选区前景色](https://developer.apple.com/documentation/appkit/nstextview/selectedtextattributes)覆盖透明文字。修复后在 [TextKit 字形生成阶段](https://developer.apple.com/documentation/appkit/nslayoutmanagerdelegate)仅将任务标记显示为等宽空格，保持原文和复选框位置。
+- 对比 16 点字号的实窗截图，验证全选、部分选中、取消选择、已完成和未完成项混排，切到原文模式可见标记。两种窗口的自动测试直接核对选区中的字形、方框坐标和独立剪贴板中的 Markdown，无需覆盖系统剪贴板。
+- `./tools/check.sh` 两种语言各 25 个应用场景，共 50 个全部通过，包含新增选区检查。185 个双语键、两组几何和后台草稿保留检查通过。严格签名校验通过。
+- 先备份再更新并重启。重启后草稿与备份逐字节一致，便签记录和偏好一致，登录启动保留。启动日志显示快捷键注册成功。未实测物理按键呼出、其他机器或云端 CI。未对外发布。
+
 # 2ndJot 1.7.0 · Markdown 与待办
 
 2026-12-26，本机 macOS 27.2.1、Apple Silicon、clang 和 macOS SDK 27.3，build 19。使用隔离身份、临时笔记库和独立偏好运行自检，禁用自动打开 Obsidian 和写入系统剪贴板。

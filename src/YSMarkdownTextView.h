@@ -81,19 +81,43 @@
 - (NSUInteger)layoutManager:(NSLayoutManager *)manager shouldGenerateGlyphs:(const CGGlyph *)glyphs
     properties:(const NSGlyphProperty *)properties characterIndexes:(const NSUInteger *)indexes
     font:(NSFont *)font forGlyphRange:(NSRange)range {
-    if (!self.syntax.count || !range.length) return 0;
+    if (self.showingSource || !range.length) return 0;
+    NSTextStorage *storage = manager.textStorage;
+    NSRange run = NSMakeRange(0, 0);
+    BOOL task = NO;
+    CGGlyph *substituted = NULL;
+    CGGlyph space = 0;
     NSGlyphProperty *modified = NULL;
     for (NSUInteger i = 0; i < range.length; ++i) {
+        if (!NSLocationInRange(indexes[i], run)) {
+            task = [storage attribute:YSTaskMarker atIndex:indexes[i] effectiveRange:&run] != nil;
+        }
+        // AppKit can override a transparent foreground during selection.
+        // Spaces in the fixed-width marker font retain the checkbox slot,
+        // unlike null glyphs, and have no ink for the selection to reveal.
+        if (task) {
+            if (!substituted) {
+                const UniChar character = ' ';
+                if (!CTFontGetGlyphsForCharacters((__bridge CTFontRef)font, &character, &space, 1)) continue;
+                substituted = malloc(sizeof(*substituted) * range.length);
+                if (!substituted) break;
+                memcpy(substituted, glyphs, sizeof(*substituted) * range.length);
+            }
+            substituted[i] = space;
+            continue;
+        }
         if (NSLocationInRange(indexes[i], _editingLines) || ![_syntax containsIndex:indexes[i]]) continue;
         if (!modified) {
             modified = malloc(sizeof(*modified) * range.length);
-            if (!modified) return 0;
+            if (!modified) break;
             memcpy(modified, properties, sizeof(*modified) * range.length);
         }
         modified[i] = NSGlyphPropertyNull;
     }
-    if (!modified) return 0;
-    [manager setGlyphs:glyphs properties:modified characterIndexes:indexes font:font forGlyphRange:range];
+    if (!modified && !substituted) return 0;
+    [manager setGlyphs:substituted ?: glyphs properties:modified ?: properties
+        characterIndexes:indexes font:font forGlyphRange:range];
+    free(substituted);
     free(modified);
     return range.length;
 }

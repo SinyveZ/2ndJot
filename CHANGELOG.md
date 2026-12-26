@@ -1,5 +1,10 @@
 # Changelog · 更新日志
 
+## 1.7.1（本地构建，build 20，2026-12-26）
+
+- 修复快捷框和便签选中待办时，复选框下透出 Markdown 标记的问题。复制和保存仍保留完整原文。
+- Selected checkboxes now hide their Markdown markers in both editors. Copying and saving still preserve the original text.
+
 ## 1.7.0（本地构建，build 19，2026-12-26）
 
 - 快捷输入框与便签实时显示常用 Markdown 格式。右键可切回原文。
