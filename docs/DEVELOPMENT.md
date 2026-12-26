@@ -11,7 +11,7 @@
 ./tools/preview.sh settings zh-Hans
 ```
 
-The check script covers 25 app scenarios per language (50 total), localization resources, and two independent geometry checks. CI performs a smaller build and bilingual save smoke check. Coverage is not a passing result: see [VERIFICATION.md](launch/VERIFICATION.md) for actual runs. Local development uses Apple Silicon, macOS 27.2.1, and SDK 27.3; do not infer SDK 26 or other-machine compatibility from that environment.
+The check script covers 27 app scenarios per language (54 total), localization resources, and two independent geometry checks. CI performs a smaller build and bilingual save smoke check. Coverage is not a passing result: see [VERIFICATION.md](launch/VERIFICATION.md) for actual runs. Local development uses Apple Silicon, macOS 27.2.1, and SDK 27.3; do not infer SDK 26 or other-machine compatibility from that environment.
 
 App-owned text switches immediately through **Settings → General → App language**. The selection is saved as `uiLanguage`; it does not modify system `AppleLanguages`. Native macOS dialogs keep the macOS language, and existing data and folder names remain unchanged.
 
@@ -27,7 +27,7 @@ App-owned text switches immediately through **Settings → General → App langu
 
 ## 双语资源
 
-`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 185 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录和 MIT 许可复制进应用后签名。
+`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 201 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录和 MIT 许可复制进应用后签名。
 
 默认 `system` 跟随系统偏好，在所支持语言中匹配，缺失翻译时回退到英文。“设置 → 通用 → 界面语言”提供跟随系统、简体中文、English；`uiLanguage` 可取 `system`、`zh-Hans`、`en`。菜单、设置、提示和错误即时更新，正文、自定义提示、快捷键、库路径和两组玻璃设置保持原样。
 
@@ -41,9 +41,17 @@ App-owned text switches immediately through **Settings → General → App langu
 
 `YSMarkdownChecks.h` 中的 `--markdown-check` 与 `--markdown-restore-check` 共享同一个临时目录，分进程检查勾选和恢复。`--markdown-editing-check` 单独检查格式、中文组字接口、选中多行、长文滚动和回车按键。统一从 `tools/check.sh` 运行。使用 `tools/preview.sh dark zh-Hans` 或 `tools/preview.sh light en` 查看两种窗口的清单示例。
 
+## 回车与全局快捷键
+
+快捷框的 `shiftReturnSaves` 默认关闭。通过 [NSTextViewDelegate 的命令回调](https://developer.apple.com/documentation/appkit/nstextviewdelegate/textview(_:docommandby:)) 处理换行和保存。组字时交还输入法。换行调用原有的清单续写逻辑，保存调用现有存盘和打开重试流程。便签保留 ↩ 换行、⌘↩ 另存。
+
+`YSHotkey.h` 沿用 Carbon 和原快捷框的 `hotkeyKeyCode`、`hotkeyModifiers`、`hotkeyKeyLabel`。便签使用独立的 `stickyHotkey` 前缀，修饰键掩码为 0 时停用。两个动作按 `EventHotKeyID` 分流，参照本机 SDK 的 `CarbonEvents.h` 和 [HotKey 的事件分发实现](https://github.com/soffes/HotKey/blob/main/Sources/HotKey/HotKeysController.swift)。注册新组合成功才释放旧组合。非独占注册无法保证第三方应用没有相同快捷键。
+
+`--return-mode-check` 通过应用事件队列检查回车互换、提示和清单行为。`--shortcuts-check` 直接向应用的 Carbon 回调投递事件，检查长按、录制、冲突、停用、恢复、焦点与已有数据。两个场景各用独立临时目录，不向系统投递键盘事件。实际全局呼出还需在目标机器上按键确认。
+
 ## 隔离自检
 
-先构建，再运行 `./tools/check.sh`。需已登录的 macOS 图形会话。脚本先运行 G3、缩放弧线两组几何与本地化资源检查，再复制独立 bundle id 的临时应用；中英文各运行 25 个应用场景，共 50 个。假库、便签和草稿放在 `/private/tmp/YinSu-check.*` 的分语言目录，关闭剪贴板写入与 Obsidian 打开。`YIN_SU_ISOLATED=1` 使用每次运行独立的设置域，跳过旧设置迁移、全局快捷键注册和设置窗口位置保存。
+先构建，再运行 `./tools/check.sh`。需已登录的 macOS 图形会话。脚本先运行 G3、缩放弧线两组几何与本地化资源检查，再复制独立 bundle id 的临时应用；中英文各运行 27 个应用场景，共 54 个。假库、便签和草稿放在 `/private/tmp/YinSu-check.*` 的分语言目录，关闭剪贴板写入与 Obsidian 打开。`YIN_SU_ISOLATED=1` 使用每次运行独立的设置域，跳过旧设置迁移、全局快捷键注册和设置窗口位置保存。
 
 测试保留临时目录供排查，不读写真实库。独立设置域名称为 `com.sinyve.YinSu.preview.<UUID>`，可能由系统保存在用户 Preferences 目录；不会覆盖 `com.sinyve.YinSu`。请勿在正式日常启动时设置这些变量。
 
@@ -94,10 +102,10 @@ UI 自检仅验证部分窗口与布局状态，不能证明液态玻璃的实�
 
 ## 发行
 
-`./release.sh` 在 `dist/` 生成 `2ndJot-1.7.1-arm64.zip`、`2ndJot-1.7.1-source.zip` 和 `2ndJot-1.7.1-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
+`./release.sh` 在 `dist/` 生成 `2ndJot-1.8.0-arm64.zip`、`2ndJot-1.8.0-source.zip` 和 `2ndJot-1.8.0-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
 
 测试和打包使用 Python 3。ZIP 由 `tools/zip-release.py` 写入 UTF-8 文件名标记并保留 Unix 可执行权限；构建时将 MIT 全文放入应用的 `Contents/Resources/LICENSE` 后再签名。
 
 源码 ZIP 解压后应能直接运行 `./build.sh`。`./tools/prepare-public.sh` 另外生成 `.launch-work/` 下的干净目录，不包含旧 Git 历史与 dist，也不会上传或建库。物理应用包名为 `2ndJot.app`，应用内中文为“双轨记”、英文为“2ndJot”；可执行文件仍为 `YinSu`，设置域仍为 `com.sinyve.YinSu`，便签目录仍为 `~/Library/Application Support/YinSu`。更名不迁移或重命名用户笔记。
 
-版本在 `src/Info.plist`，当前 1.7.1 / build 20。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。
+版本在 `src/Info.plist`，当前 1.8.0 / build 21。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。

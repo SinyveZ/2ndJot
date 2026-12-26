@@ -20,9 +20,9 @@
 
 “双轨”就是这两条同时进行的线：一条是正在推进的工作，一条是先记下、稍后处理的想法。
 
-## 一个入口，两个去向
+## 快捷输入与桌面便签
 
-默认按 **⌃⇧Space（Control + Shift + Space）** 呼出输入框，快捷键可在设置中自定义。
+默认按 **⌃⇧Space（Control + Shift + Space）** 呼出快捷输入框。
 
 | 去向    | 怎么做                                                      |
 | ----- | -------------------------------------------------------- |
@@ -33,13 +33,19 @@
 
 你可以沿用当前输入法，包括它提供的语音输入，让空中飞行的新灵感更快落在纸面上。
 
-## 用便签做待办清单（1.7 源码版）
+## 快捷键与回车习惯（1.8 源码版）
+
+按 **⌃⇧K（Control + Shift + K）** 直接新建一张空白便签，光标已就位。快捷输入框里的草稿会保留。两组快捷键都能在“设置 → 通用 → 全局快捷键”里单独录制或恢复默认。录制便签快捷键时按 Delete 可以停用它。
+
+快捷输入框默认 **回车保存，Shift + 回车换行**。常写多行 Markdown 时，可在“设置 → 通用 → 快捷输入框的回车键”选择 **回车换行，Shift + 回车保存**。换行键也负责续写待办和结束清单。便签里的按键保持不变。
+
+## 用便签做待办清单（1.7 起）
 
 ![双轨记里的周末清单](docs/media/markdown-sticky-dark.png)
 
 在速记框或便签里输入 `- [ ] 买牛奶`，也可以选中几行文字按 **⌘L**，一次变成清单。点击方框就能勾选或取消，**⌘Z** 可以撤销。把光标放在一条待办里按 **⌘L** 也能切换完成状态。
 
-| 操作 | 快捷输入框 | 桌面便签 |
+| 操作 | 快捷输入框（默认） | 桌面便签 |
 | --- | --- | --- |
 | 在行末续写下一项 | ⇧↩ | ↩ |
 | 在空待办上结束清单 | ⇧↩ | ↩ |
@@ -104,7 +110,7 @@ That’s why I built 2ndJot. While the current task keeps running, I press a sho
 
 The Chinese name, 双轨记, refers to those two tracks. One is the work already underway. The other is for ideas I’ve set aside for later.
 
-## One entry point, two destinations
+## Quick Capture and desktop sticky notes
 
 By default, press **Control + Shift + Space** to open Quick Capture. You can change the shortcut in Settings.
 
@@ -117,13 +123,19 @@ In a sticky note, press Return for a new line or **Command + Return** to save a 
 
 Keep using your usual input method, including any voice input it offers, to get a fleeting idea onto the page a little faster.
 
-## Make a checklist (1.7 source build)
+## Shortcuts and Return (1.8 source build)
+
+Press **Control + Shift + K** to start typing in a new blank sticky note. Your Quick Capture draft stays intact. Change or reset either shortcut in **Settings → General → Global Shortcuts**. Press Delete while recording the sticky note shortcut to disable it.
+
+By default, Return saves and Shift + Return adds a line. For longer Markdown drafts, go to **Settings → General → Return in Quick Capture** and choose Return for a new line and Shift + Return to save. The new line key also continues and ends checklists. Sticky note keys stay the same.
+
+## Make a checklist (since 1.7)
 
 ![Weekend checklist in a sticky note](docs/media/markdown-sticky-light.png)
 
 Type `- [ ] Buy milk` in Quick Capture or a sticky note. You can also select several lines and press **⌘L** to turn them into a checklist. Click a box or press **⌘L** on a task to toggle it. Press **⌘Z** to undo.
 
-| Action | Quick Capture | Sticky note |
+| Action | Quick Capture (default) | Sticky note |
 | --- | --- | --- |
 | Add a task at the end of a line | Shift + Return | Return |
 | Finish the list on an empty task | Shift + Return | Return |

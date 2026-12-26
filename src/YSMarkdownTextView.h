@@ -289,7 +289,9 @@
         (event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagShift |
             NSEventModifierFlagOption | NSEventModifierFlagControl)) == NSEventModifierFlagCommand &&
         ([event.charactersIgnoringModifiers isEqualToString:@"\r"] || [event.charactersIgnoringModifiers isEqualToString:@"\x03"])) {
-        [self doCommandBySelector:@selector(insertNewline:)];
+        // A sticky remains editable after saving. Holding the key must not
+        // write another Markdown file for every auto-repeat.
+        if (!event.isARepeat) [self doCommandBySelector:@selector(insertNewline:)];
         return YES;
     }
     return [super performKeyEquivalent:event];

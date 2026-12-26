@@ -1,5 +1,12 @@
 # Changelog · 更新日志
 
+## 1.8.0（本地构建，build 21，2026-12-26）
+
+- 快捷输入框可互换回车和 Shift+回车的保存、换行操作。默认沿用回车保存。续写清单、默认提示和重试提示随设置变化。
+- ⌃⇧K 直接新建便签并聚焦，保留快捷框草稿。两组快捷键可独立修改和恢复，录制时按 Delete 可停用便签快捷键。默认置底的便签在新建时暂时前置，结束编辑或切走后恢复。
+- 修复长按 ⌘↩ 重复另存便签，以及录制结束时已排队的按键意外触发窗口的问题。
+- Swap Return and Shift + Return in Quick Capture. Use Control + Shift + K to open a fresh sticky note without disturbing your draft. Configure both shortcuts independently in Settings. Holding Command + Return now saves a single copy.
+
 ## 1.7.1（本地构建，build 20，2026-12-26）
 
 - 修复快捷框和便签选中待办时，复选框下透出 Markdown 标记的问题。复制和保存仍保留完整原文。

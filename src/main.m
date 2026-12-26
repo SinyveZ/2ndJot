@@ -11,6 +11,8 @@
 #import "YSG3Corners.h"
 
 static NSString *const DefaultHotkeyKeyLabel = @"Space";
+static NSString *const DefaultStickyHotkeyKeyLabel = @"K";
+static const CGKeyCode DefaultStickyHotkeyKeyCode = kVK_ANSI_K;
 static NSString *const LegacyFolderName = @"语音速记";
 #define DefaultHintText YSL(@"回车或软盘存盘 · 图钉变便签")
 static const CGKeyCode DefaultHotkeyKeyCode = 49;
@@ -395,6 +397,10 @@ static NSString *ReservedAppHotkeyReason(CGKeyCode keyCode, NSEventModifierFlags
     if (command && (flags & NSEventModifierFlagControl) && keyCode == 12) {
         return YSL(@"Control+Command+Q 用于锁定屏幕");
     }
+    if (flags == NSEventModifierFlagCommand &&
+        (keyCode == kVK_ANSI_L || keyCode == kVK_Return || keyCode == kVK_ANSI_KeypadEnter)) {
+        return YSL(@"该组合会覆盖常用的编辑快捷键");
+    }
     if (command && (keyCode == 0 || keyCode == 6 || keyCode == 7 ||
                     keyCode == 8 || keyCode == 9)) {
         return YSL(@"该组合会覆盖常用的编辑快捷键");
@@ -405,6 +411,8 @@ static NSString *ReservedAppHotkeyReason(CGKeyCode keyCode, NSEventModifierFlags
     }
     return nil;
 }
+
+#import "YSHotkey.h"
 
 static NSTextField *YSLabel(NSString *text, NSRect frame, NSFont *font, NSColor *color) {
     NSTextField *label = [NSTextField labelWithString:text];
@@ -1027,6 +1035,7 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, strong) NSTextField *statusLabel;
 @property (nonatomic, strong) NSButton *levelButton;
 @property (nonatomic, assign) BOOL floating;
+@property (nonatomic, assign) BOOL raisedForEntry;
 @property (nonatomic, assign) BOOL suppressCallbacks;
 @property (nonatomic, copy) NSString *restoredTopLeft;
 - (NSDictionary *)dictionaryRepresentation;
@@ -1078,19 +1087,17 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, strong) NSLayoutConstraint *scrollBottomToHintConstraint;
 @property (nonatomic, strong) NSMenuItem *hotkeyMenuTitleItem;
 @property (nonatomic, strong) NSTimer *chordTimer;
-@property (nonatomic, assign) EventHotKeyRef hotKeyRef;
 @property (nonatomic, assign) EventHandlerRef hotKeyHandlerRef;
-@property (nonatomic, assign) BOOL carbonHotKeyRegistered;
-@property (nonatomic, assign) CGKeyCode hotkeyKeyCode;
-@property (nonatomic, assign) NSEventModifierFlags hotkeyModifiers;
-@property (nonatomic, copy) NSString *hotkeyKeyLabel;
+@property (nonatomic, strong) YSHotkey *quickHotkey;
+@property (nonatomic, strong) YSHotkey *stickyHotkey;
+@property (nonatomic, strong) NSMenuItem *stickyMenuItem;
 @property (nonatomic, strong) NSWindow *settingsWindow;
 @property (nonatomic, strong) NSPopUpButton *settingsLanguagePopup;
 @property (nonatomic, strong) NSTextField *settingsFolderField;
 @property (nonatomic, strong) NSTextField *settingsFolderHint;
-@property (nonatomic, strong) NSButton *settingsHotkeyButton;
 @property (nonatomic, strong) NSTextField *settingsHotkeyHint;
 @property (nonatomic, strong) NSTextField *settingsHintField;
+@property (nonatomic, strong) NSSegmentedControl *settingsReturnControl;
 @property (nonatomic, strong) NSSegmentedControl *settingsHintPlacementControl;
 @property (nonatomic, strong) NSSegmentedControl *settingsHintAlignmentControl;
 @property (nonatomic, strong) YSGlassControls *quickGlassControls;
@@ -1113,15 +1120,13 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, strong) NSTimer *stickySaveTimer;
 @property (nonatomic, strong) NSWindow *previewBackdrop;
 @property (nonatomic, strong) id hotkeyCaptureMonitor;
-@property (nonatomic, assign) BOOL recordingHotkey;
+@property (nonatomic, strong) YSHotkey *recordingHotkey;
 @property (nonatomic, assign) BOOL isConfirmingClose;
 @property (nonatomic, assign) BOOL suppressWindowMoveSave;
-@property (nonatomic, assign) CGKeyCode previousHotkeyKeyCode;
-@property (nonatomic, assign) NSEventModifierFlags previousHotkeyModifiers;
-@property (nonatomic, copy) NSString *previousHotkeyKeyLabel;
 @property (nonatomic, assign) BOOL autoCopy;
 @property (nonatomic, assign) BOOL autoOpen;
 @property (nonatomic, assign) BOOL closeAfterSave;
+@property (nonatomic, assign) BOOL shiftReturnSaves;
 @property (nonatomic, copy) NSString *hintText;
 @property (nonatomic, assign) NSInteger hintPlacement;
 @property (nonatomic, assign) NSInteger hintAlignment;
@@ -1129,15 +1134,13 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, assign) YSGlassAppearance stickyGlass;
 @property (nonatomic, copy) NSString *inputFontFamily;
 @property (nonatomic, assign) CGFloat inputFontSize;
-@property (nonatomic, assign) BOOL shortcutDown;
 @property (nonatomic, strong) NSURL *lastNoteURL;
 @property (nonatomic, copy) NSString *pendingOpenText;
 @property (nonatomic, strong) NSURL *pendingOpenNoteURL;
 @property (nonatomic, assign) BOOL openingNote;
 @property (nonatomic, strong) NSTimer *draftSaveTimer;
 @property (nonatomic, assign) BOOL editorDraftReadFailed;
-- (void)handleHotkeyPressed;
-- (void)handleHotkeyReleased;
+- (void)handleHotkey:(YSHotkey *)hotkey pressed:(BOOL)pressed;
 - (void)showEditor;
 - (void)requestCloseEditor;
 - (void)languageChanged:(NSPopUpButton *)sender;
@@ -1154,27 +1157,31 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
         return eventNotHandledErr;
     }
     YSAppDelegate *delegate = (__bridge YSAppDelegate *)userData;
+    YSHotkey *hotkey = hotKeyID.id == YSQuickCapture ? delegate.quickHotkey :
+        hotKeyID.id == YSNewSticky ? delegate.stickyHotkey : nil;
     UInt32 kind = GetEventKind(event);
+    if (!hotkey || (kind != kEventHotKeyPressed && kind != kEventHotKeyReleased)) return eventNotHandledErr;
+    id capture = delegate.hotkeyCaptureMonitor;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (kind == kEventHotKeyPressed) {
-            YSLog(@"global hotkey pressed");
-            [delegate handleHotkeyPressed];
-        } else if (kind == kEventHotKeyReleased) {
-            YSLog(@"global hotkey released");
-            [delegate handleHotkeyReleased];
-        }
+        // A key pressed in a recorder that has since closed can't become a
+        // window command. Key-up always clears the corresponding down state.
+        if (kind == kEventHotKeyPressed && capture != delegate.hotkeyCaptureMonitor) return;
+        [delegate handleHotkey:hotkey pressed:kind == kEventHotKeyPressed];
     });
     return noErr;
 }
 
-static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
+static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     return [arguments containsObject:@"--markdown-check"] || [arguments containsObject:@"--markdown-restore-check"] ||
-        [arguments containsObject:@"--markdown-editing-check"];
+        [arguments containsObject:@"--markdown-editing-check"] || [arguments containsObject:@"--return-mode-check"] ||
+        [arguments containsObject:@"--shortcuts-check"];
 }
 
 @implementation YSAppDelegate
 
 #import "YSMarkdownChecks.h"
+#import "YSReturnChecks.h"
+#import "YSHotkeyChecks.h"
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -1188,9 +1195,13 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
         @"autoCopy": @YES,
         @"autoOpen": @YES,
         @"closeAfterSave": @YES,
+        @"shiftReturnSaves": @NO,
         @"hotkeyKeyCode": @(DefaultHotkeyKeyCode),
         @"hotkeyModifiers": @(DefaultHotkeyModifiers),
         @"hotkeyKeyLabel": DefaultHotkeyKeyLabel,
+        @"stickyHotkeyKeyCode": @(DefaultStickyHotkeyKeyCode),
+        @"stickyHotkeyModifiers": @(DefaultHotkeyModifiers),
+        @"stickyHotkeyKeyLabel": DefaultStickyHotkeyKeyLabel,
         @"hintText": DefaultHintText,
         @"hintPlacement": @0,
         @"hintAlignment": @0,
@@ -1209,21 +1220,24 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     self.textView.string = draft ?: @"";
     [self buildStatusItem];
     [self restoreStickyNotes];
-    if (![[NSProcessInfo processInfo].environment[@"YIN_SU_ISOLATED"] boolValue]) [self startInputMonitor];
-    YSLog(@"startup hotkey=%@ registered=%@ notes=%@",
-           [self hotkeyDisplayString], self.carbonHotKeyRegistered ? @"yes" : @"no",
-           ConfiguredNotesFolder().path);
+    if (!YSIsolated()) [self startInputMonitor];
+    [self refreshHotkeyUI];
+    YSLog(@"startup hotkey=%@ registered=%@ sticky=%@ registered=%@ notes=%@",
+           self.quickHotkey.displayString, self.quickHotkey.registration ? @"yes" : @"no",
+           self.stickyHotkey.displayString, self.stickyHotkey.registration ? @"yes" : @"no", ConfiguredNotesFolder().path);
     NSString *lastPath = [YSPreferences() stringForKey:@"lastNotePath"];
     if (lastPath.length > 0) {
         self.lastNoteURL = [NSURL fileURLWithPath:lastPath];
     }
     NSArray *arguments = NSProcessInfo.processInfo.arguments;
-    if (YSMarkdownCheckRequested(arguments)) {
+    if (YSIsolatedEditorCheckRequested(arguments)) {
         if ([arguments containsObject:@"--markdown-check"]) [self runMarkdownCheck];
-        else if ([arguments containsObject:@"--markdown-editing-check"]) {
+        else if ([arguments containsObject:@"--shortcuts-check"]) [self runShortcutsCheck];
+        else if ([arguments containsObject:@"--markdown-editing-check"] || [arguments containsObject:@"--return-mode-check"]) {
             [self showEditor];
             [self whenEditorIsKey:self.textView attempts:50 perform:^{
-                [self runMarkdownEditingCheck];
+                if ([arguments containsObject:@"--return-mode-check"]) [self runReturnModeCheck];
+                else [self runMarkdownEditingCheck];
             }];
         } else [self runMarkdownRestoreCheck];
         return;
@@ -1295,7 +1309,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
             printf("settingsVisible=%d keyWindow=%d folder=%s hotkey=%s hint=%s\n",
                    weakSelf.settingsWindow.isVisible, weakSelf.settingsWindow.isKeyWindow,
                    weakSelf.settingsFolderField.stringValue.UTF8String,
-                   weakSelf.settingsHotkeyButton.title.UTF8String,
+                   weakSelf.quickHotkey.button.title.UTF8String,
                    weakSelf.settingsHotkeyHint.stringValue.UTF8String);
             fflush(stdout);
             [NSApp terminate:nil];
@@ -1306,8 +1320,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
         [self saveEditorDraft];
         [self showEditor];
         BOOL before = self.panel.isVisible;
-        self.shortcutDown = NO;
-        [self handleHotkeyPressed];
+        [self handleHotkey:self.quickHotkey pressed:YES];
         BOOL after = self.panel.isVisible;
         printf("toggleBefore=%d toggleAfter=%d confirmation=%d\n", before, after, self.panel.attachedSheet != nil);
         fflush(stdout);
@@ -1363,8 +1376,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     if ([[[NSProcessInfo processInfo] arguments] containsObject:@"--confirm-check"]) {
         [self showEditor];
         self.textView.string = @"未保存测试内容";
-        self.shortcutDown = NO;
-        [self handleHotkeyPressed];
+        [self handleHotkey:self.quickHotkey pressed:YES];
         __weak typeof(self) weakSelf = self;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             NSWindow *sheet = weakSelf.panel.attachedSheet;
@@ -1377,9 +1389,9 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     }
     if ([[[NSProcessInfo processInfo] arguments] containsObject:@"--settings-hotkey-check"]) {
         [self openSettings:nil];
-        CGKeyCode savedKeyCode = self.hotkeyKeyCode;
-        NSEventModifierFlags savedModifiers = self.hotkeyModifiers;
-        NSString *savedKeyLabel = self.hotkeyKeyLabel;
+        CGKeyCode savedKeyCode = self.quickHotkey.keyCode;
+        NSEventModifierFlags savedModifiers = self.quickHotkey.modifiers;
+        NSString *savedKeyLabel = self.quickHotkey.keyLabel;
         [self recordHotkey:nil];
         NSEvent *testEvent = [NSEvent keyEventWithType:NSEventTypeKeyDown
                                              location:NSZeroPoint
@@ -1392,20 +1404,19 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
                                             isARepeat:NO
                                               keyCode:38];
         [self captureHotkeyEvent:testEvent];
-        NSString *changed = [self hotkeyDisplayString];
-        BOOL changedRegistered = self.carbonHotKeyRegistered;
+        NSString *changed = self.quickHotkey.displayString;
+        BOOL changedRegistered = (self.quickHotkey.registration != NULL);
         // 恢复用户原本的快捷键，而不是恢复默认值，避免测试污染用户设置。
-        [self unregisterHotKey];
-        if ([self registerHotKeyForKeyCode:savedKeyCode modifiers:savedModifiers]) {
-            self.hotkeyKeyCode = savedKeyCode;
-            self.hotkeyModifiers = savedModifiers;
-            self.hotkeyKeyLabel = savedKeyLabel;
-            [self saveHotkeyPreferences];
+        if ([self.quickHotkey registerCode:savedKeyCode modifiers:savedModifiers]) {
+            self.quickHotkey.keyCode = savedKeyCode;
+            self.quickHotkey.modifiers = savedModifiers;
+            self.quickHotkey.keyLabel = savedKeyLabel;
+            [self.quickHotkey savePreferences];
             [self refreshHotkeyUI];
         }
         printf("changedHotkey=%s registered=%d restoredHotkey=%s restoredRegistered=%d\n",
-               changed.UTF8String, changedRegistered, [self hotkeyDisplayString].UTF8String,
-               self.carbonHotKeyRegistered);
+               changed.UTF8String, changedRegistered, self.quickHotkey.displayString.UTF8String,
+               (self.quickHotkey.registration != NULL));
         fflush(stdout);
         [NSApp terminate:nil];
     }
@@ -1860,13 +1871,11 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
         [NSApp terminate:nil];
     }
     if ([[[NSProcessInfo processInfo] arguments] containsObject:@"--hotkey-switch-check"]) {
-        CGKeyCode oldCode = self.hotkeyKeyCode;
-        NSEventModifierFlags oldModifiers = self.hotkeyModifiers;
-        [self unregisterHotKey];
-        BOOL alternate = [self registerHotKeyForKeyCode:38
-                                               modifiers:NSEventModifierFlagControl | NSEventModifierFlagOption];
-        [self unregisterHotKey];
-        BOOL restored = [self registerHotKeyForKeyCode:oldCode modifiers:oldModifiers];
+        CGKeyCode oldCode = self.quickHotkey.keyCode;
+        NSEventModifierFlags oldModifiers = self.quickHotkey.modifiers;
+        BOOL alternate = !YSIsolated() && [self.quickHotkey registerCode:38 modifiers:NSEventModifierFlagControl | NSEventModifierFlagOption];
+        if (alternate) [self.quickHotkey unregister];
+        BOOL restored = !YSIsolated() && [self.quickHotkey registerCode:oldCode modifiers:oldModifiers];
         printf("alternateRegistered=%d originalRestored=%d\n", alternate, restored);
         fflush(stdout);
         [NSApp terminate:nil];
@@ -1879,7 +1888,8 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     [self.stickySaveTimer invalidate];
     [self saveStickyNotes];
     [self.chordTimer invalidate];
-    if (self.hotKeyRef) UnregisterEventHotKey(self.hotKeyRef);
+    [self.quickHotkey unregister];
+    [self.stickyHotkey unregister];
     if (self.hotKeyHandlerRef) RemoveEventHandler(self.hotKeyHandlerRef);
 }
 
@@ -1903,17 +1913,12 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
 
 - (void)loadPreferences {
     NSUserDefaults *defaults = YSPreferences();
-    self.hotkeyKeyCode = (CGKeyCode)[defaults integerForKey:@"hotkeyKeyCode"];
-    self.hotkeyModifiers = (NSEventModifierFlags)[defaults integerForKey:@"hotkeyModifiers"] & SupportedHotkeyModifiers();
-    self.hotkeyKeyLabel = [defaults stringForKey:@"hotkeyKeyLabel"];
-    if (self.hotkeyKeyLabel.length == 0) {
-        self.hotkeyKeyLabel = KeyLabelForKeyCode(self.hotkeyKeyCode, nil);
-    }
-    if (self.hotkeyKeyCode == 0) self.hotkeyKeyCode = DefaultHotkeyKeyCode;
-    if (self.hotkeyModifiers == 0) self.hotkeyModifiers = DefaultHotkeyModifiers;
+    if (!self.quickHotkey) self.quickHotkey = [[YSHotkey alloc] initWithAction:YSQuickCapture];
+    if (!self.stickyHotkey) self.stickyHotkey = [[YSHotkey alloc] initWithAction:YSNewSticky];
     self.autoCopy = [defaults boolForKey:@"autoCopy"];
     self.autoOpen = [defaults boolForKey:@"autoOpen"];
     self.closeAfterSave = [defaults boolForKey:@"closeAfterSave"];
+    self.shiftReturnSaves = [defaults boolForKey:@"shiftReturnSaves"];
     self.stickyDefaultLevel = MAX(0, MIN(1, [defaults integerForKey:@"stickyDefaultLevel"]));
     self.stickyCloseAction = MAX(0, MIN(2, [defaults integerForKey:@"stickyCloseAction"]));
     self.hintText = [defaults stringForKey:@"hintText"] ?: DefaultHintText;
@@ -1939,10 +1944,6 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
         CGFloat overrideSize = [(NSString *)environment[@"VOICE_NOTE_FONT_SIZE"] doubleValue];
         if (overrideSize >= 8 && overrideSize <= 96) self.inputFontSize = round(overrideSize);
     }
-}
-
-- (NSString *)hotkeyDisplayString {
-    return HotkeyDisplayString(self.hotkeyKeyCode, self.hotkeyModifiers, self.hotkeyKeyLabel);
 }
 
 - (NSFont *)inputFont {
@@ -1993,11 +1994,15 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)refreshHotkeyUI {
-    NSString *display = [self hotkeyDisplayString];
-    self.hotkeyMenuTitleItem.title = [NSString stringWithFormat:YSL(@"按住 %@ 呼出输入框"), display];
+    NSString *display = self.quickHotkey.displayString;
+    self.hotkeyMenuTitleItem.title = [NSString stringWithFormat:YSL(@"按 %@ 呼出输入框"), display];
     self.statusItem.button.toolTip = [NSString stringWithFormat:YSL(@"左键打开输入框，右键打开菜单（%@）"), display];
-    if (self.settingsHotkeyButton && !self.recordingHotkey) {
-        [self.settingsHotkeyButton setTitle:display];
+    BOOL stickyEnabled = self.stickyHotkey.modifiers && (self.stickyHotkey.registration || YSIsolated());
+    self.stickyMenuItem.title = stickyEnabled
+        ? [NSString stringWithFormat:YSL(@"新建空白便签（%@）"), self.stickyHotkey.displayString]
+        : YSL(@"新建空白便签");
+    for (YSHotkey *key in @[self.quickHotkey, self.stickyHotkey]) {
+        key.button.title = self.recordingHotkey == key ? YSL(@"请按新的组合…") : key.displayString;
     }
 }
 
@@ -2006,7 +2011,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     NSStatusBarButton *button = self.statusItem.button;
     NSImage *image = YSBrandImage(NSMakeSize(18, 18));
     button.image = image;
-    button.toolTip = [NSString stringWithFormat:YSL(@"左键打开输入框，右键打开菜单（%@）"), [self hotkeyDisplayString]];
+    button.toolTip = [NSString stringWithFormat:YSL(@"左键打开输入框，右键打开菜单（%@）"), self.quickHotkey.displayString];
     button.target = self;
     button.action = @selector(handleStatusItemClick:);
     [button sendActionOn:NSEventMaskLeftMouseUp | NSEventMaskRightMouseUp];
@@ -2015,14 +2020,15 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     NSMenuItem *openItem = [[NSMenuItem alloc] initWithTitle:YSL(@"打开输入框") action:@selector(showEditorFromMenu:) keyEquivalent:@""];
     openItem.target = self;
     [menu addItem:openItem];
-    NSMenuItem *newStickyItem = [[NSMenuItem alloc] initWithTitle:YSL(@"新建空白便签") action:@selector(showStickyFromMenu:) keyEquivalent:@""];
-    newStickyItem.target = self;
-    [menu addItem:newStickyItem];
+    NSMenuItem *stickyMenuItem = [[NSMenuItem alloc] initWithTitle:YSL(@"新建空白便签") action:@selector(showStickyFromMenu:) keyEquivalent:@""];
+    stickyMenuItem.target = self;
+    [menu addItem:stickyMenuItem];
+    self.stickyMenuItem = stickyMenuItem;
     NSMenuItem *showStickiesItem = [[NSMenuItem alloc] initWithTitle:YSL(@"显示全部便签") action:@selector(showAllStickies:) keyEquivalent:@""];
     showStickiesItem.target = self;
     [menu addItem:showStickiesItem];
     [menu addItem:[NSMenuItem separatorItem]];
-    NSMenuItem *title = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:YSL(@"按住 %@ 呼出输入框"), [self hotkeyDisplayString]]
+    NSMenuItem *title = [[NSMenuItem alloc] initWithTitle:[NSString stringWithFormat:YSL(@"按 %@ 呼出输入框"), self.quickHotkey.displayString]
                                                     action:nil
                                              keyEquivalent:@""];
     title.enabled = NO;
@@ -2049,6 +2055,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     quitItem.target = self;
     [menu addItem:quitItem];
     self.statusMenu = menu;
+    [self refreshHotkeyUI];
 }
 
 - (void)showEditorFromMenu:(id)sender {
@@ -2151,7 +2158,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     self.pinButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.pinButton setAccessibilityIdentifier:@"pin-editor"];
     [contentView addSubview:self.pinButton];
-    self.saveButton = YSImageButton(YSFloppyDiskImage(), YSL(@"存盘：保存为 Markdown（回车）"), self, @selector(commitEditor));
+    self.saveButton = YSImageButton(YSFloppyDiskImage(), [self saveButtonHint], self, @selector(commitEditor));
     self.saveButton.refusesFirstResponder = YES;
     self.saveButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.saveButton setAccessibilityIdentifier:@"save-editor"];
@@ -2233,90 +2240,50 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     if (handlerStatus != noErr) {
         YSLog(@"failed to install hotkey handler: %d", (int)handlerStatus);
     }
-    BOOL registered = NO;
     if (handlerStatus == noErr) {
-        registered = [self registerHotKeyForKeyCode:self.hotkeyKeyCode modifiers:self.hotkeyModifiers];
+        [self.quickHotkey registerCode:self.quickHotkey.keyCode modifiers:self.quickHotkey.modifiers];
+        // A pre-existing quick capture shortcut takes precedence on upgrade.
+        YSHotkey *sticky = self.stickyHotkey;
+        if (sticky.modifiers && ![self conflictForHotkey:sticky code:sticky.keyCode modifiers:sticky.modifiers]) {
+            [sticky registerCode:sticky.keyCode modifiers:sticky.modifiers];
+        }
     }
-    if (!registered) {
-        YSLog(@"carbon hotkey registration failed; using key-state polling for %@", [self hotkeyDisplayString]);
-    }
-    self.carbonHotKeyRegistered = registered;
+    if (self.quickHotkey.registration) return;
 
+    // Preserve the legacy fallback for quick capture alone, with exact flags
+    // so a shortcut with an extra modifier cannot also toggle the editor.
+    YSLog(@"using key-state polling for %@", self.quickHotkey.displayString);
     __weak typeof(self) weakSelf = self;
     self.chordTimer = [NSTimer timerWithTimeInterval:0.02 repeats:YES block:^(NSTimer *timer) {
-        [weakSelf checkPhysicalChord];
+        YSAppDelegate *owner = weakSelf;
+        if (!owner || owner.recordingHotkey) return;
+        CGEventSourceStateID state = kCGEventSourceStateCombinedSessionState;
+        YSHotkey *quick = owner.quickHotkey;
+        BOOL down = CGEventSourceKeyState(state, quick.keyCode) &&
+            (CGEventSourceFlagsState(state) & SupportedHotkeyModifiers()) == quick.modifiers;
+        if (quick.down != down) [owner handleHotkey:quick pressed:down];
     }];
     [[NSRunLoop mainRunLoop] addTimer:self.chordTimer forMode:NSRunLoopCommonModes];
 }
 
-- (void)unregisterHotKey {
-    if (self.hotKeyRef) {
-        UnregisterEventHotKey(self.hotKeyRef);
-        self.hotKeyRef = NULL;
+- (void)handleHotkey:(YSHotkey *)hotkey pressed:(BOOL)pressed {
+    if (hotkey.down == pressed) return;
+    hotkey.down = pressed;
+    if (!pressed || !hotkey.modifiers) return;
+    // Registered chords arrive through Carbon even while the local shortcut
+    // recorder is active. They must never open a window while being recorded.
+    if (self.recordingHotkey) {
+        if (hotkey == self.recordingHotkey) [self cancelHotkeyCapture];
+        else [self setHotkeyHint:YSL(@"两个快捷键不能相同，请换一个组合。") error:YES];
+        return;
     }
-    self.carbonHotKeyRegistered = NO;
-}
-
-- (BOOL)registerHotKeyForKeyCode:(CGKeyCode)keyCode modifiers:(NSEventModifierFlags)modifiers {
-    if (keyCode == 0 || !(modifiers & (NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand))) {
-        return NO;
-    }
-    EventHotKeyID hotKeyID = { YSHotKeySignature, 1 };
-    EventHotKeyRef newRef = NULL;
-    OSStatus status = RegisterEventHotKey(keyCode, CarbonModifiersForFlags(modifiers), hotKeyID,
-                                          GetApplicationEventTarget(), kEventHotKeyNoOptions, &newRef);
-    if (status != noErr) return NO;
-    self.hotKeyRef = newRef;
-    self.carbonHotKeyRegistered = YES;
-    return YES;
-}
-
-- (void)saveHotkeyPreferences {
-    NSUserDefaults *defaults = YSPreferences();
-    [defaults setInteger:self.hotkeyKeyCode forKey:@"hotkeyKeyCode"];
-    [defaults setInteger:self.hotkeyModifiers forKey:@"hotkeyModifiers"];
-    [defaults setObject:self.hotkeyKeyLabel ?: @"" forKey:@"hotkeyKeyLabel"];
-}
-
-- (BOOL)isPhysicalChordDown {
-    CGEventSourceStateID state = kCGEventSourceStateCombinedSessionState;
-    if (!CGEventSourceKeyState(state, self.hotkeyKeyCode)) return NO;
-    if ((self.hotkeyModifiers & NSEventModifierFlagControl) &&
-        !CGEventSourceKeyState(state, 59) && !CGEventSourceKeyState(state, 62)) return NO;
-    if ((self.hotkeyModifiers & NSEventModifierFlagOption) &&
-        !CGEventSourceKeyState(state, 58) && !CGEventSourceKeyState(state, 61)) return NO;
-    if ((self.hotkeyModifiers & NSEventModifierFlagShift) &&
-        !CGEventSourceKeyState(state, 56) && !CGEventSourceKeyState(state, 60)) return NO;
-    if ((self.hotkeyModifiers & NSEventModifierFlagCommand) &&
-        !CGEventSourceKeyState(state, 55) && !CGEventSourceKeyState(state, 54)) return NO;
-    return YES;
-}
-
-- (void)checkPhysicalChord {
-    if (self.carbonHotKeyRegistered || self.recordingHotkey) return;
-    BOOL down = [self isPhysicalChordDown];
-    if (down && !self.shortcutDown) {
-        YSLog(@"physical chord pressed");
-        [self handleHotkeyPressed];
-    } else if (!down && self.shortcutDown) {
-        YSLog(@"physical chord released");
-        [self handleHotkeyReleased];
-    }
-}
-
-- (void)handleHotkeyPressed {
-    if (self.shortcutDown) return;
-    self.shortcutDown = YES;
-    if (self.recordingHotkey) return;
-    if (self.panel.isVisible) {
+    if (hotkey == self.stickyHotkey) {
+        [self showStickyFromMenu:nil];
+    } else if (self.panel.isVisible) {
         [self requestCloseEditor];
     } else {
         [self showEditor];
     }
-}
-
-- (void)handleHotkeyReleased {
-    self.shortcutDown = NO;
 }
 
 - (void)showEditor {
@@ -2518,11 +2485,12 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     [self updatePanelSizeForContent];
     [NSApp activateIgnoringOtherApps:YES];
     [self.panel makeKeyAndOrderFront:nil];
-    self.statusLabel.stringValue = YSL(@"文件已保存，但未能打开。回车重试，原文仍在。");
+    [self restoreHintText];
     NSAlert *alert = [NSAlert new];
     alert.messageText = YSL(@"笔记已保存，但 Obsidian 未能打开");
-    alert.informativeText = [NSString stringWithFormat:YSL(@"%@\n\n文件：%@\n\n原文已保留；回到输入框按回车可重试打开，不会重复保存。"),
-                              message.length ? message : YSL(@"系统没有接受打开请求。"), self.pendingOpenNoteURL.path ?: @""];
+    alert.informativeText = [NSString stringWithFormat:YSL(@"%@\n\n文件：%@\n\n原文已保留。回到输入框按%@可重试打开，不会重复保存。"),
+                              message.length ? message : YSL(@"系统没有接受打开请求。"), self.pendingOpenNoteURL.path ?: @"",
+                              self.shiftReturnSaves ? YSL(@"Shift+回车") : YSL(@"回车")];
     alert.alertStyle = NSAlertStyleWarning;
     [alert addButtonWithTitle:YSL(@"返回原文")];
     [alert beginSheetModalForWindow:self.panel completionHandler:nil];
@@ -2542,7 +2510,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
 
 - (void)applyStickyLevel:(YSStickyNote *)note {
     [note.levelButton setAccessibilityLabel:YSL(@"切换置顶／置底")];
-    note.panel.level = note.floating ? NSFloatingWindowLevel : NSNormalWindowLevel - 1;
+    note.panel.level = (note.floating || note.raisedForEntry) ? NSFloatingWindowLevel : NSNormalWindowLevel - 1;
     NSImageSymbolConfiguration *configuration =
         [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightMedium];
     note.levelButton.image = [[NSImage imageWithSystemSymbolName:note.floating ? @"arrow.up.to.line" : @"arrow.down.to.line"
@@ -2752,6 +2720,12 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     CGFloat offset = (self.stickyNotes.count % 8) * 24;
     NSRect frame = NSMakeRect(NSMidX(visible) - 160 + offset, NSMidY(visible) - 120 - offset, 320, 240);
     YSStickyNote *note = [self createStickyWithText:@"" frame:frame floating:self.stickyDefaultLevel == 0];
+    // A bottom-level note would otherwise accept typing behind the front app.
+    // Keep the selected level in storage and raise only the initial edit.
+    if (!note.floating) {
+        note.raisedForEntry = YES;
+        [self applyStickyLevel:note];
+    }
     [self saveStickyNotes];
     [NSApp activateIgnoringOtherApps:YES];
     [note.panel makeKeyAndOrderFront:nil];
@@ -2774,6 +2748,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
 - (void)toggleStickyLevel:(NSButton *)sender {
     for (YSStickyNote *note in self.stickyNotes) {
         if (note.levelButton != sender) continue;
+        note.raisedForEntry = NO;
         note.floating = !note.floating;
         [self applyStickyLevel:note];
         [self saveStickyNotes];
@@ -2846,15 +2821,30 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
 
 - (NSString *)effectiveHintText {
     NSString *text = self.hintText ?: @"";
-    NSString *key = @"回车或软盘存盘 · 图钉变便签";
-    if ([text isEqualToString:YSLocalizedInLanguage(key, @"zh-Hans")] ||
-        [text isEqualToString:YSLocalizedInLanguage(key, @"en")]) return YSL(key);
+    // Older versions stored the localized default. Only translate built-in hints.
+    for (NSString *key in @[@"回车或软盘存盘 · 图钉变便签", @"Shift+回车或软盘存盘 · 图钉变便签"]) {
+        if ([text isEqualToString:YSLocalizedInLanguage(key, @"zh-Hans")] ||
+            [text isEqualToString:YSLocalizedInLanguage(key, @"en")])
+            return self.shiftReturnSaves ? YSL(@"Shift+回车或软盘存盘 · 图钉变便签") : DefaultHintText;
+    }
     return text;
 }
 
+- (NSString *)saveButtonHint {
+    return self.shiftReturnSaves ? YSL(@"存盘：保存为 Markdown（Shift+回车）") : YSL(@"存盘：保存为 Markdown（回车）");
+}
+
+- (void)refreshReturnHints {
+    self.saveButton.toolTip = [self saveButtonHint];
+    [self.saveButton setAccessibilityLabel:self.saveButton.toolTip];
+    [self restoreHintText];
+}
+
 - (void)restoreHintText {
-    NSString *hint = self.openingNote ? YSL(@"已保存，正在打开 Obsidian…") :
-        self.pendingOpenNoteURL ? YSL(@"文件已保存，但未能打开。回车重试，原文仍在。") : [self effectiveHintText];
+    NSString *hint = [self effectiveHintText];
+    if (self.openingNote) hint = YSL(@"已保存，正在打开 Obsidian…");
+    else if (self.pendingOpenNoteURL) hint = self.shiftReturnSaves ?
+        YSL(@"文件已保存，但未能打开。Shift+回车重试，原文仍在。") : YSL(@"文件已保存，但未能打开。回车重试，原文仍在。");
     self.statusLabel.stringValue = hint;
     self.statusLabel.toolTip = hint;
 }
@@ -3049,9 +3039,8 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
 - (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector {
     if (textView.hasMarkedText) return NO;
     YSStickyNote *note = [self stickyForTextView:textView];
-    if (commandSelector == @selector(insertLineBreak:) && (note || textView == self.textView))
-        return [(YSMarkdownTextView *)textView continueTask];
     if (note) {
+        if (commandSelector == @selector(insertLineBreak:)) return [note.textView continueTask];
         if (commandSelector == @selector(insertNewline:)) {
             if ([NSApp currentEvent].modifierFlags & NSEventModifierFlagCommand) {
                 [self commitSticky:note];
@@ -3061,16 +3050,21 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
         }
         if (commandSelector == @selector(cancelOperation:)) {
             [note.panel makeFirstResponder:nil];
+            [self endInitialStickyEntry:note];
             return YES;
         }
         return NO;
     }
     if (textView != self.textView) return NO;
-    if (commandSelector == @selector(insertNewline:)) {
-        NSEvent *event = [NSApp currentEvent];
-        if (event.modifierFlags & NSEventModifierFlagShift) {
-            return [self.textView continueTask];
-        }
+    if (commandSelector == @selector(insertNewline:) || commandSelector == @selector(insertLineBreak:)) {
+        // Limit the swap to Return and Shift-Return. Keep Command-Return
+        // saving and leave Control-Return's explicit line break alone.
+        NSEventModifierFlags flags = NSApp.currentEvent.modifierFlags & SupportedHotkeyModifiers();
+        BOOL save = commandSelector == @selector(insertNewline:) && !(flags & NSEventModifierFlagShift);
+        if (self.shiftReturnSaves && (flags == 0 || flags == NSEventModifierFlagShift))
+            save = flags == NSEventModifierFlagShift;
+        if (!save) return [self.textView continueTask];
+        if (NSApp.currentEvent.type == NSEventTypeKeyDown && NSApp.currentEvent.isARepeat) return YES;
         [self commitEditor];
         return YES;
     }
@@ -3110,8 +3104,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     self.editorDragHandle.toolTip = YSL(@"拖动左上圆点移动窗口");
     self.pinButton.toolTip = YSL(@"钉为桌面便签（保留文本并独立保存）");
     [self.pinButton setAccessibilityLabel:self.pinButton.toolTip];
-    self.saveButton.toolTip = YSL(@"存盘：保存为 Markdown（回车）");
-    [self.saveButton setAccessibilityLabel:self.saveButton.toolTip];
+    [self refreshReturnHints];
     for (YSStickyNote *note in self.stickyNotes) {
         note.panel.title = YSL(@"双轨记便签");
         note.dragHandle.sticky = YES;
@@ -3126,7 +3119,6 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
             }
         }
     }
-    [self restoreHintText];
     [self refreshStickyCount];
     if (self.settingsWindow) {
         NSWindow *previous = self.settingsWindow;
@@ -3210,6 +3202,23 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     [self refreshGlassControls];
 }
 
+- (NSView *)hotkeyRowFor:(YSHotkey *)hotkey {
+    BOOL sticky = hotkey == self.stickyHotkey;
+    NSButton *button = [NSButton buttonWithTitle:hotkey.displayString target:self action:@selector(recordHotkey:)];
+    button.tag = hotkey.action;
+    button.bezelStyle = NSBezelStyleRounded;
+    button.font = [NSFont monospacedSystemFontOfSize:14 weight:NSFontWeightMedium];
+    [button.widthAnchor constraintEqualToConstant:200].active = YES;
+    [button setAccessibilityLabel:sticky ? YSL(@"录制新建便签快捷键") : YSL(@"录制呼出快捷键")];
+    hotkey.button = button;
+    NSButton *reset = [NSButton buttonWithTitle:YSL(@"恢复默认") target:self action:@selector(resetHotkey:)];
+    reset.tag = hotkey.action;
+    reset.bezelStyle = NSBezelStyleRounded;
+    [reset setAccessibilityLabel:sticky ? YSL(@"恢复新建便签快捷键") : YSL(@"恢复快捷输入键")];
+    return YSRow(sticky ? YSL(@"新建便签") : YSL(@"快捷输入"),
+                 YSStack(@[button, reset], NSUserInterfaceLayoutOrientationHorizontal, 12));
+}
+
 - (void)buildSettingsWindow {
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 620, 740)
                                                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskResizable
@@ -3267,17 +3276,17 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     NSView *folderSection = YSSection(YSL(@"保存位置"), @[
         YSStack(@[self.settingsFolderField, choose], NSUserInterfaceLayoutOrientationHorizontal, 10), self.settingsFolderHint]);
 
-    self.settingsHotkeyButton = [NSButton buttonWithTitle:[self hotkeyDisplayString] target:self action:@selector(recordHotkey:)];
-    self.settingsHotkeyButton.bezelStyle = NSBezelStyleRounded;
-    self.settingsHotkeyButton.font = [NSFont monospacedSystemFontOfSize:14 weight:NSFontWeightMedium];
-    [self.settingsHotkeyButton.widthAnchor constraintEqualToConstant:200].active = YES;
-    [self.settingsHotkeyButton setAccessibilityLabel:YSL(@"录制呼出快捷键")];
-    NSButton *reset = [NSButton buttonWithTitle:YSL(@"恢复默认") target:self action:@selector(resetHotkey:)];
-    reset.bezelStyle = NSBezelStyleRounded;
-    NSView *hotkeyRow = YSStack(@[self.settingsHotkeyButton, reset], NSUserInterfaceLayoutOrientationHorizontal, 12);
-    self.settingsHotkeyHint = YSHelp(YSL(@"点击按钮录制新组合；Esc 取消。") );
+    self.settingsHotkeyHint = YSHelp(YSL(@"点击按钮录制新组合；Esc 取消。"));
     [self.settingsHotkeyHint.heightAnchor constraintGreaterThanOrEqualToConstant:32].active = YES;
-    NSView *hotkeySection = YSSection(YSL(@"呼出快捷键"), @[hotkeyRow, self.settingsHotkeyHint]);
+    NSView *hotkeySection = YSSection(YSL(@"全局快捷键"), @[
+        [self hotkeyRowFor:self.quickHotkey], [self hotkeyRowFor:self.stickyHotkey], self.settingsHotkeyHint]);
+
+    self.settingsReturnControl = YSSegmentedControl(@[YSL(@"回车保存 · Shift+回车换行"), YSL(@"回车换行 · Shift+回车保存")],
+        NSMakeRect(0, 0, 440, 28), self, @selector(returnModeChanged:));
+    [self.settingsReturnControl setAccessibilityLabel:YSL(@"快捷输入框的回车键")];
+    [self.settingsReturnControl setAccessibilityIdentifier:@"quick-return-mode"];
+    NSView *returnSection = YSSection(YSL(@"快捷输入框的回车键"), @[self.settingsReturnControl,
+        YSHelp(YSL(@"在待办末尾换行可续写下一项，空项再换行可结束清单。便签快捷键不变。"))]);
 
     NSView *quickGlassSection = [self glassSettingsSectionForSticky:NO];
     NSView *stickyGlassSection = [self glassSettingsSectionForSticky:YES];
@@ -3342,7 +3351,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     for (NSInteger index = 0; index < 2; index++) {
         NSTabViewItem *tab = [[NSTabViewItem alloc] initWithIdentifier:index == 0 ? @"general" : @"stickies"];
         tab.label = index == 0 ? YSL(@"通用") : YSL(@"便签");
-        tab.view = YSSettingsPage(index == 0 ? @[languageSection, folderSection, hotkeySection, quickGlassSection, appearanceSection, behaviorSection] : @[stickyGlassSection, stickyOptions, stickyGuide, stickyActions]);
+        tab.view = YSSettingsPage(index == 0 ? @[languageSection, folderSection, hotkeySection, returnSection, quickGlassSection, appearanceSection, behaviorSection] : @[stickyGlassSection, stickyOptions, stickyGuide, stickyActions]);
         [tabs addTabViewItem:tab];
     }
     [root addSubview:tabs];
@@ -3380,6 +3389,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)settingsPageChanged:(id)sender {
+    [self cancelHotkeyCapture];
     [self.settingsTabView selectTabViewItemAtIndex:self.settingsPageControl.selectedSegment];
 }
 
@@ -3404,6 +3414,7 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     self.autoCopyCheckbox.state = self.autoCopy ? NSControlStateValueOn : NSControlStateValueOff;
     self.autoOpenCheckbox.state = self.autoOpen ? NSControlStateValueOn : NSControlStateValueOff;
     self.closeAfterSaveCheckbox.state = self.closeAfterSave ? NSControlStateValueOn : NSControlStateValueOff;
+    self.settingsReturnControl.selectedSegment = self.shiftReturnSaves ? 1 : 0;
     self.settingsStickyLevelControl.selectedSegment = self.stickyDefaultLevel;
     self.settingsStickyCloseControl.selectedSegment = self.stickyCloseAction;
     self.settingsStickyCountLabel.stringValue = [NSString stringWithFormat:YSL(@"当前有 %lu 张便签；文本、位置和尺寸会自动保存。"), (unsigned long)self.stickyNotes.count];
@@ -3426,17 +3437,18 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     self.loginAtStartupCheckbox.state = [SMAppService mainAppService].status == SMAppServiceStatusEnabled
         ? NSControlStateValueOn : NSControlStateValueOff;
     if (!self.recordingHotkey) {
-        [self.settingsHotkeyButton setTitle:[self hotkeyDisplayString]];
-        NSInteger conflictID = SystemHotkeyConflictID(self.hotkeyKeyCode, self.hotkeyModifiers);
-        NSString *reserved = ReservedAppHotkeyReason(self.hotkeyKeyCode, self.hotkeyModifiers);
-        if (conflictID > 0 || reserved.length > 0) {
-            self.settingsHotkeyHint.stringValue = conflictID > 0
-                ? [SystemHotkeyConflictDescription(conflictID) stringByAppendingString:@"。"]
-                : reserved;
-            self.settingsHotkeyHint.textColor = [NSColor systemRedColor];
-        } else {
-            self.settingsHotkeyHint.stringValue = YSL(@"点击左侧按钮后按下新组合；至少包含 Control、Option 或 Command。Esc 取消录制。");
-            self.settingsHotkeyHint.textColor = [NSColor secondaryLabelColor];
+        [self refreshHotkeyUI];
+        self.settingsHotkeyHint.stringValue = YSL(@"点击快捷键后按下新组合，至少包含 Control、Option 或 Command。Esc 取消。");
+        self.settingsHotkeyHint.textColor = NSColor.secondaryLabelColor;
+        for (YSHotkey *key in @[self.stickyHotkey, self.quickHotkey]) {
+            if (!key.modifiers) continue;
+            NSString *warning = [self conflictForHotkey:key code:key.keyCode modifiers:key.modifiers];
+            if (!warning && key == self.stickyHotkey && !key.registration && !YSIsolated())
+                warning = YSL(@"无法注册此快捷键，请换一个组合。");
+            if (warning) {
+                [self setHotkeyHint:[NSString stringWithFormat:@"%@ · %@", key.displayString, warning] error:YES];
+                break;
+            }
         }
     }
 }
@@ -3478,6 +3490,13 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     [defaults setBool:self.autoCopy forKey:@"autoCopy"];
     [defaults setBool:self.autoOpen forKey:@"autoOpen"];
     [defaults setBool:self.closeAfterSave forKey:@"closeAfterSave"];
+}
+
+- (void)returnModeChanged:(id)sender {
+    self.shiftReturnSaves = self.settingsReturnControl.selectedSegment == 1;
+    [YSPreferences() setBool:self.shiftReturnSaves forKey:@"shiftReturnSaves"];
+    self.settingsHintField.stringValue = [self effectiveHintText];
+    [self refreshReturnHints];
 }
 
 - (void)controlTextDidChange:(NSNotification *)notification {
@@ -3546,20 +3565,28 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     self.settingsHotkeyHint.textColor = isError ? [NSColor systemRedColor] : [NSColor systemGreenColor];
 }
 
-- (void)recordHotkey:(id)sender {
-    if (self.recordingHotkey) {
-        [self cancelHotkeyCapture];
-        return;
-    }
-    [self refreshSettingsUI];
-    self.previousHotkeyKeyCode = self.hotkeyKeyCode;
-    self.previousHotkeyModifiers = self.hotkeyModifiers;
-    self.previousHotkeyKeyLabel = self.hotkeyKeyLabel;
-    self.recordingHotkey = YES;
-    [self unregisterHotKey];
-    [self.settingsHotkeyButton setTitle:YSL(@"请按新的组合…")];
-    self.settingsHotkeyHint.stringValue = YSL(@"正在录制：请按下包含 Control、Option 或 Command 的新组合。Esc 取消。");
-    self.settingsHotkeyHint.textColor = [NSColor systemOrangeColor];
+- (NSString *)conflictForHotkey:(YSHotkey *)hotkey code:(CGKeyCode)code modifiers:(NSEventModifierFlags)modifiers {
+    YSHotkey *other = hotkey == self.stickyHotkey ? self.quickHotkey : self.stickyHotkey;
+    if ([other matchesCode:code modifiers:modifiers]) return YSL(@"两个快捷键不能相同，请换一个组合。");
+    if (!(modifiers & (NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand)))
+        return YSL(@"快捷键至少需要包含 Control、Option 或 Command 中的一个。");
+    NSString *reserved = ReservedAppHotkeyReason(code, modifiers);
+    if (reserved) return reserved;
+    NSInteger conflict = SystemHotkeyConflictID(code, modifiers);
+    return conflict ? [NSString stringWithFormat:YSL(@"%@，请换一个组合。"), SystemHotkeyConflictDescription(conflict)] : nil;
+}
+
+- (void)recordHotkey:(NSButton *)sender {
+    YSHotkey *key = sender.tag == YSNewSticky ? self.stickyHotkey : self.quickHotkey;
+    BOOL cancel = self.recordingHotkey == key;
+    [self cancelHotkeyCapture];
+    if (cancel) return;
+    self.recordingHotkey = key;
+    [self refreshHotkeyUI];
+    self.settingsHotkeyHint.stringValue = key == self.stickyHotkey
+        ? YSL(@"请按下新组合。按 Delete 停用便签快捷键，Esc 取消。")
+        : YSL(@"正在录制：请按下包含 Control、Option 或 Command 的新组合。Esc 取消。");
+    self.settingsHotkeyHint.textColor = NSColor.systemOrangeColor;
     __weak typeof(self) weakSelf = self;
     self.hotkeyCaptureMonitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *event) {
         [weakSelf captureHotkeyEvent:event];
@@ -3567,87 +3594,68 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     }];
 }
 
+- (void)applyHotkey:(YSHotkey *)key code:(CGKeyCode)code modifiers:(NSEventModifierFlags)modifiers
+             label:(NSString *)label reset:(BOOL)reset {
+    NSString *warning = [self conflictForHotkey:key code:code modifiers:modifiers];
+    if (warning) {
+        [self setHotkeyHint:warning error:YES];
+        return;
+    }
+    if ((!self.hotKeyHandlerRef && !YSIsolated()) || ![key registerCode:code modifiers:modifiers]) {
+        [self setHotkeyHint:YSL(@"无法注册此快捷键，请换一个组合。") error:YES];
+        return;
+    }
+    key.keyCode = code;
+    key.modifiers = modifiers;
+    key.keyLabel = label;
+    [key savePreferences];
+    if (self.quickHotkey.registration) [self.chordTimer invalidate];
+    // Moving quick capture away from a previously conflicting default frees it.
+    YSHotkey *sticky = self.stickyHotkey;
+    if (key == self.quickHotkey && sticky.modifiers && !sticky.registration &&
+        ![self conflictForHotkey:sticky code:sticky.keyCode modifiers:sticky.modifiers]) {
+        [sticky registerCode:sticky.keyCode modifiers:sticky.modifiers];
+    }
+    [self cancelHotkeyCapture];
+    [self refreshHotkeyUI];
+    [self setHotkeyHint:[NSString stringWithFormat:reset ? YSL(@"已恢复默认快捷键 %@。") : YSL(@"已更新为 %@。"),
+                         key.displayString] error:NO];
+}
+
 - (void)captureHotkeyEvent:(NSEvent *)event {
-    if (!self.recordingHotkey) return;
-    if (event.keyCode == 53) {
+    YSHotkey *key = self.recordingHotkey;
+    if (!key || event.isARepeat) return;
+    if (event.keyCode == kVK_Escape) {
         [self cancelHotkeyCapture];
         return;
     }
     NSEventModifierFlags modifiers = event.modifierFlags & SupportedHotkeyModifiers();
-    if (!(modifiers & (NSEventModifierFlagControl | NSEventModifierFlagOption | NSEventModifierFlagCommand))) {
-        [self setHotkeyHint:YSL(@"快捷键至少需要包含 Control、Option 或 Command 中的一个。") error:YES];
-        NSBeep();
+    if (key == self.stickyHotkey && event.keyCode == kVK_Delete && !modifiers) {
+        [key unregister];
+        key.modifiers = 0;
+        [key savePreferences];
+        [self cancelHotkeyCapture];
+        [self setHotkeyHint:YSL(@"已停用便签快捷键，仍可从菜单新建便签。") error:NO];
         return;
     }
-    NSString *reserved = ReservedAppHotkeyReason(event.keyCode, modifiers);
-    if (reserved.length > 0) {
-        [self setHotkeyHint:reserved error:YES];
-        NSBeep();
-        return;
-    }
-    NSInteger conflictID = SystemHotkeyConflictID(event.keyCode, modifiers);
-    if (conflictID > 0) {
-        [self setHotkeyHint:[NSString stringWithFormat:YSL(@"%@，请换一个组合。"), SystemHotkeyConflictDescription(conflictID)] error:YES];
-        NSBeep();
-        return;
-    }
-
-    CGKeyCode keyCode = event.keyCode;
-    NSString *keyLabel = KeyLabelForKeyCode(keyCode, event.charactersIgnoringModifiers);
-    if (![self registerHotKeyForKeyCode:keyCode modifiers:modifiers]) {
-        [self setHotkeyHint:YSL(@"这个组合已被其他程序注册，请换一个组合。") error:YES];
-        NSBeep();
-        return;
-    }
-
-    self.hotkeyKeyCode = keyCode;
-    self.hotkeyModifiers = modifiers;
-    self.hotkeyKeyLabel = keyLabel;
-    [self saveHotkeyPreferences];
-    [self removeHotkeyCaptureMonitor];
-    self.recordingHotkey = NO;
-    [self refreshHotkeyUI];
-    [self.settingsHotkeyButton setTitle:[self hotkeyDisplayString]];
-    [self setHotkeyHint:[NSString stringWithFormat:YSL(@"已更新为 %@。"), [self hotkeyDisplayString]] error:NO];
-    YSLog(@"hotkey changed to %@", [self hotkeyDisplayString]);
+    [self applyHotkey:key code:event.keyCode modifiers:modifiers
+                label:KeyLabelForKeyCode(event.keyCode, event.charactersIgnoringModifiers) reset:NO];
 }
 
 - (void)cancelHotkeyCapture {
     if (!self.recordingHotkey) return;
     [self removeHotkeyCaptureMonitor];
-    self.recordingHotkey = NO;
-    if (![self registerHotKeyForKeyCode:self.hotkeyKeyCode modifiers:self.hotkeyModifiers]) {
-        [self setHotkeyHint:YSL(@"原快捷键无法重新注册，请在系统设置中检查快捷键冲突。") error:YES];
-    } else {
-        [self setHotkeyHint:YSL(@"已取消录制，原快捷键保持不变。") error:NO];
-    }
+    self.recordingHotkey = nil;
     [self refreshHotkeyUI];
+    [self setHotkeyHint:YSL(@"已取消录制，原快捷键保持不变。") error:NO];
 }
 
-- (void)resetHotkey:(id)sender {
-    if (self.recordingHotkey) {
-        [self removeHotkeyCaptureMonitor];
-        self.recordingHotkey = NO;
-        [self unregisterHotKey];
-    }
-    NSString *reserved = ReservedAppHotkeyReason(DefaultHotkeyKeyCode, DefaultHotkeyModifiers);
-    NSInteger conflictID = SystemHotkeyConflictID(DefaultHotkeyKeyCode, DefaultHotkeyModifiers);
-    if (reserved.length > 0 || conflictID > 0) {
-        [self setHotkeyHint:YSL(@"默认快捷键当前被系统占用，无法恢复。") error:YES];
-        return;
-    }
-    [self unregisterHotKey];
-    if (![self registerHotKeyForKeyCode:DefaultHotkeyKeyCode modifiers:DefaultHotkeyModifiers]) {
-        [self registerHotKeyForKeyCode:self.hotkeyKeyCode modifiers:self.hotkeyModifiers];
-        [self setHotkeyHint:YSL(@"默认快捷键注册失败，原快捷键已保留。") error:YES];
-        return;
-    }
-    self.hotkeyKeyCode = DefaultHotkeyKeyCode;
-    self.hotkeyModifiers = DefaultHotkeyModifiers;
-    self.hotkeyKeyLabel = DefaultHotkeyKeyLabel;
-    [self saveHotkeyPreferences];
-    [self refreshHotkeyUI];
-    [self setHotkeyHint:[NSString stringWithFormat:YSL(@"已恢复默认快捷键 %@。"), [self hotkeyDisplayString]] error:NO];
+- (void)resetHotkey:(NSButton *)sender {
+    [self cancelHotkeyCapture];
+    BOOL sticky = sender.tag == YSNewSticky;
+    [self applyHotkey:sticky ? self.stickyHotkey : self.quickHotkey
+                 code:sticky ? DefaultStickyHotkeyKeyCode : DefaultHotkeyKeyCode modifiers:DefaultHotkeyModifiers
+                label:sticky ? DefaultStickyHotkeyKeyLabel : DefaultHotkeyKeyLabel reset:YES];
 }
 
 - (void)setLoginItemEnabled:(BOOL)enabled {
@@ -3685,7 +3693,19 @@ static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
     }
 }
 
+- (void)endInitialStickyEntry:(YSStickyNote *)note {
+    if (!note.raisedForEntry) return;
+    note.raisedForEntry = NO;
+    [self applyStickyLevel:note];
+}
+
 - (void)windowDidResignKey:(NSNotification *)notification {
+    for (YSStickyNote *note in self.stickyNotes) {
+        if (note.panel == notification.object) {
+            [self endInitialStickyEntry:note];
+            break;
+        }
+    }
     if (notification.object == self.settingsWindow && self.recordingHotkey) {
         [self cancelHotkeyCapture];
     }
@@ -3757,7 +3777,7 @@ int main(int argc, const char *argv[]) {
         ConfigurePreviewEnvironment();
         YSConfigureLocalization(YSPreferences());
         NSArray<NSString *> *arguments = [[NSProcessInfo processInfo] arguments];
-        if ([arguments containsObject:@"--preview-isolation-check"] || YSMarkdownCheckRequested(arguments)) {
+        if ([arguments containsObject:@"--preview-isolation-check"] || YSIsolatedEditorCheckRequested(arguments)) {
             NSString *directory = [NSBundle.mainBundle objectForInfoDictionaryKey:@"YinSuPreviewDirectory"];
             BOOL safe = directory.isAbsolutePath &&
                 [NSProcessInfo.processInfo.environment[@"YIN_SU_ISOLATED"] boolValue] &&

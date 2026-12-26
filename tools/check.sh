@@ -42,6 +42,13 @@ checks = [
                                     'taskShortcut=1 markedText=1 quickTaskBreak=1', 'taskBackspace=1 taskBatch=1',
                                     'scrolledTask=1', 'selectedQuickTasks=1', 'selectedStickyTasks=1',
                                     'quickShiftReturn=1', 'stickyTaskReturn=1 stickyTaskCommandReturn=1']),
+    (['--return-mode-check'], ['returnDefault=1 returnSetting=1 returnReload=1 returnHints=1 returnCustomHint=1',
+                               'returnMarked=1 returnPlainBreak=1 returnTaskBreak=1 shiftReturnSaved=1',
+                               'returnStickyBreak=1 returnStickyCopy=1']),
+    (['--shortcuts-check'], ['shortcutDefaults=1 shortcutConflict=1 shortcutCancel=1 shortcutRecord=1 shortcutReset=1',
+                             'shortcutQuick=1 shortcutHeld=1 shortcutAgain=1 shortcutFocus=1',
+                             'shortcutDisable=1 shortcutMenu=1', 'shortcutRaised=1 shortcutLowered=1',
+                             'shortcutDraft=1 shortcutExisting=1 shortcutNoSave=1']),
     (['--brand-check'], ['quickBrand=1 menuBrand=1 appIconBundled=1 stickyPinReplacesLogo=1 curvedResizeHandle=1 appNameUnified=1 legacyIdentityKept=1']),
     (['--corner-check'], ['g3QuickMask=1 g3QuickResize=1 g3StickyMask=1 g3StickyResize=1 g3StickyPortrait=1 g3SingleMaterialOutline=1 g3DragTarget=1 noWindowShadow=1']),
     (['--localization-check'], ['localizedStrings=1 languageSwitchKeepsContent=1 languageSwitchKeepsSettings=1 localizedLayout=1 localizedDefaultHint=1 languagePreferencePersists=1 systemLanguageFallback=1 localizedRetryHint=1']),
@@ -64,7 +71,7 @@ for language in ("zh-Hans", "en"):
                         'YIN_SU_EDITOR_DRAFT', 'VOICE_NOTE_NO_OPEN', 'VOICE_NOTE_NO_CLIPBOARD'):
                 environment.pop(key, None)
         markdown = flags[0] in {'--markdown-check', '--markdown-restore-check'}
-        if markdown or flags[0] in {'--markdown-editing-check', '--glass-check', '--pin-check', '--save-button-check', '--brand-check', '--corner-check', '--resize-check', '--localization-check', '--draft-failure-check'}:
+        if markdown or flags[0] in {'--markdown-editing-check', '--return-mode-check', '--shortcuts-check', '--glass-check', '--pin-check', '--save-button-check', '--brand-check', '--corner-check', '--resize-check', '--localization-check', '--draft-failure-check'}:
             case_dir = language_folder / 'markdown' if markdown else Path(tempfile.mkdtemp(prefix='case-', dir=language_folder))
             (case_dir / 'Vault' / '.obsidian').mkdir(parents=True, exist_ok=markdown)
             environment.update(VOICE_NOTE_FOLDER_PATH=str(case_dir / 'Vault' / 'Notes'),
