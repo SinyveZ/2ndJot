@@ -1,5 +1,12 @@
 # Changelog · 更新日志
 
+## 1.7.0（本地构建，build 19，2026-12-26）
+
+- 快捷输入框与便签实时显示常用 Markdown 格式。右键可切回原文。
+- 点击复选框切换完成状态，⌘L 创建待办或批量转换选中的多行。便签回车、速记框 ⇧↩ 续写清单。空项再次换行结束清单。
+- 保存时保留缩进与行尾空格。钉住成功才清掉快捷框草稿和撤销记录。打开已保存文件失败后再编辑，保留最新内容。
+- Both editors now preview Markdown and support clickable tasks, multiline conversion with ⌘L and automatic checklist continuation. Saves preserve indentation and trailing spaces.
+
 ## 1.6.0（私有预览，build 18，2026-11-17）
 
 Private preview; no public release yet. Earlier versions were used locally.

@@ -33,6 +33,20 @@
 
 你可以沿用当前输入法，包括它提供的语音输入，让空中飞行的新灵感更快落在纸面上。
 
+## 用便签做待办清单（1.7 源码版）
+
+![双轨记里的周末清单](docs/media/markdown-sticky-dark.png)
+
+在速记框或便签里输入 `- [ ] 买牛奶`，也可以选中几行文字按 **⌘L**，一次变成清单。点击方框就能勾选或取消，**⌘Z** 可以撤销。把光标放在一条待办里按 **⌘L** 也能切换完成状态。
+
+| 操作 | 快捷输入框 | 桌面便签 |
+| --- | --- | --- |
+| 在行末续写下一项 | ⇧↩ | ↩ |
+| 在空待办上结束清单 | ⇧↩ | ↩ |
+| 存成独立 Markdown 文件 | ↩ | ⌘↩，原便签保留 |
+
+标题、粗体、斜体、删除线、代码、引用、列表和链接会随输入显示样式。右键选择“显示 Markdown 原文”可查看和编辑全部标记。勾选会在原文中写入 `- [x]`。另存的文件是当时的副本，之后勾选便签不会改动已有文件。
+
 ## 开始使用
 
 安装包适用于 **Apple Silicon Mac**，最低系统版本为 macOS 13。
@@ -102,6 +116,20 @@ By default, press **Control + Shift + Space** to open Quick Capture. You can cha
 In a sticky note, press Return for a new line or **Command + Return** to save a Markdown copy. Drag the circle at the upper left to move the window, or drag the lower right corner to resize a sticky note. Quick Capture and sticky notes have separate glass settings.
 
 Keep using your usual input method, including any voice input it offers, to get a fleeting idea onto the page a little faster.
+
+## Make a checklist (1.7 source build)
+
+![Weekend checklist in a sticky note](docs/media/markdown-sticky-light.png)
+
+Type `- [ ] Buy milk` in Quick Capture or a sticky note. You can also select several lines and press **⌘L** to turn them into a checklist. Click a box or press **⌘L** on a task to toggle it. Press **⌘Z** to undo.
+
+| Action | Quick Capture | Sticky note |
+| --- | --- | --- |
+| Add a task at the end of a line | Shift + Return | Return |
+| Finish the list on an empty task | Shift + Return | Return |
+| Save a Markdown copy | Return | Command + Return keeps the sticky open |
+
+Both editors style headings, bold, italics, strikethrough, code, quotes, lists and links as you type. Right-click and choose **Show Markdown Source** to edit every marker. Completed tasks use `- [x]`. Each saved file is a snapshot. Checking a task later only updates the sticky note.
 
 ## Getting started
 

@@ -24,6 +24,9 @@
 "剪切" = "Cut";
 "复制" = "Copy";
 "粘贴" = "Paste";
+"创建或勾选待办" = "Create or Toggle Task";
+"显示 Markdown 原文" = "Show Markdown Source";
+"两个输入框都支持 Markdown。按 ⌘L 创建待办，点击方框勾选。便签里按回车续写下一项，空项再按回车结束。" = "Both editors support Markdown. Press ⌘L to create a task and click its checkbox to mark it done. In a sticky note, press Return for another task or Return on an empty task to finish.";
 "全选" = "Select All";
 "按住 %@ 呼出输入框" = "Hold %@ to open quick capture";
 "左键打开输入框，右键打开菜单（%@）" = "Click for quick capture; right-click for menu (%@)";

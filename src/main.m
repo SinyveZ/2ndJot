@@ -5,6 +5,7 @@
 #import <ServiceManagement/ServiceManagement.h>
 #import <objc/message.h>
 #import "YSLocalization.h"
+#import "YSMarkdownTextView.h"
 #import "YSPanelChrome.h"
 #import "YSBrandMark.h"
 #import "YSG3Corners.h"
@@ -212,9 +213,9 @@ static NSURL *ObsidianVaultRootForFolder(NSURL *folderURL) {
     return nil;
 }
 
-static NSURL *WriteNote(NSString *rawText, NSURL *notesFolderURL, NSError **error) {
-    NSString *text = [rawText stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (text.length == 0) {
+static NSURL *WriteNote(NSString *text, NSURL *notesFolderURL, NSError **error) {
+    // Indentation and trailing spaces can be part of Markdown syntax.
+    if (![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) {
         if (error) *error = YSError(1, YSL(@"没有收到语音识别文字"));
         return nil;
     }
@@ -1018,7 +1019,7 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, strong) YSEditorPanel *panel;
 @property (nonatomic, strong) YSDragHandle *dragHandle;
 @property (nonatomic, strong) YSResizeHandle *resizeHandle;
-@property (nonatomic, strong) NSTextView *textView;
+@property (nonatomic, strong) YSMarkdownTextView *textView;
 @property (nonatomic, strong) NSScrollView *textScrollView;
 @property (nonatomic, strong) NSView *glassEffectView;
 @property (nonatomic, strong) NSView *surfaceView;
@@ -1058,7 +1059,7 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, strong) NSStatusItem *statusItem;
 @property (nonatomic, strong) NSMenu *statusMenu;
 @property (nonatomic, strong) NSPanel *panel;
-@property (nonatomic, strong) NSTextView *textView;
+@property (nonatomic, strong) YSMarkdownTextView *textView;
 @property (nonatomic, strong) NSTextField *statusLabel;
 @property (nonatomic, strong) NSScrollView *textScrollView;
 @property (nonatomic, strong) NSView *panelSurfaceView;
@@ -1166,7 +1167,14 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     return noErr;
 }
 
+static BOOL YSMarkdownCheckRequested(NSArray<NSString *> *arguments) {
+    return [arguments containsObject:@"--markdown-check"] || [arguments containsObject:@"--markdown-restore-check"] ||
+        [arguments containsObject:@"--markdown-editing-check"];
+}
+
 @implementation YSAppDelegate
+
+#import "YSMarkdownChecks.h"
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
@@ -1208,6 +1216,17 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     NSString *lastPath = [YSPreferences() stringForKey:@"lastNotePath"];
     if (lastPath.length > 0) {
         self.lastNoteURL = [NSURL fileURLWithPath:lastPath];
+    }
+    NSArray *arguments = NSProcessInfo.processInfo.arguments;
+    if (YSMarkdownCheckRequested(arguments)) {
+        if ([arguments containsObject:@"--markdown-check"]) [self runMarkdownCheck];
+        else if ([arguments containsObject:@"--markdown-editing-check"]) {
+            [self showEditor];
+            [self whenEditorIsKey:self.textView attempts:50 perform:^{
+                [self runMarkdownEditingCheck];
+            }];
+        } else [self runMarkdownRestoreCheck];
+        return;
     }
     if ([[[NSProcessInfo processInfo] arguments] containsObject:@"--draft-check"]) {
         printf("draftRestored=%d\n", [draft isEqualToString:@"未提交的长文草稿"] &&
@@ -1473,13 +1492,18 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     }
     if ([[[NSProcessInfo processInfo] arguments] containsObject:@"--preview-stickies"]) {
         if (self.stickyNotes.count == 0) [self showStickyFromMenu:nil];
-        self.stickyNotes.firstObject.textView.string = @"把重要的想法留在手边。\n\n可以继续输入和语音听写，所有修改都会自动保存。";
+        self.stickyNotes.firstObject.textView.string = [YSCurrentLanguage() isEqualToString:@"en"]
+            ? @"# Weekend plans\n- [x] Check the forecast\n- [ ] Pack the **camera**\n- [ ] Catch the 7:30 ferry"
+            : @"# 周末去看海\n- [x] 查好天气\n- [ ] 带上**相机**和备用电池\n- [ ] 赶上早上七点半的船";
         NSRect visible = NSScreen.mainScreen.visibleFrame;
         [self.stickyNotes.firstObject.panel setFrame:NSMakeRect(NSMidX(visible) - 470, NSMidY(visible) + 80,
                                                                  420, 260) display:YES];
         [self.stickyNotes.firstObject.panel makeKeyAndOrderFront:nil];
         [self showEditor];
-        self.textView.string = @"继续记录新的速记…";
+        self.textView.string = [YSCurrentLanguage() isEqualToString:@"en"]
+            ? @"## On the way back\n> Stop at the market by the pier.\n- [ ] Buy some fresh peaches"
+            : @"## 回来的路上\n> 码头旁边有个小集市。\n- [ ] 买几个新鲜的桃子";
+        self.textView.selectedRange = NSMakeRange(self.textView.string.length, 0);
         [self updatePanelSizeForContent];
         NSRect editorFrame = self.panel.frame;
         editorFrame.origin.x = NSMidX(visible) + 30;
@@ -1502,8 +1526,9 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     }
     if ([NSProcessInfo.processInfo.arguments containsObject:@"--preview-stickies"] &&
         [NSProcessInfo.processInfo.environment[@"YIN_SU_ISOLATED"] boolValue]) {
-        printf("Preview screen=%s editor=%s\n", NSStringFromRect(NSScreen.mainScreen.frame).UTF8String,
-               NSStringFromRect(self.panel.frame).UTF8String);
+        printf("Preview screen=%s editor=%s windows=%ld,%ld\n", NSStringFromRect(NSScreen.mainScreen.frame).UTF8String,
+               NSStringFromRect(self.panel.frame).UTF8String, (long)self.panel.windowNumber,
+               (long)self.stickyNotes.firstObject.panel.windowNumber);
         fflush(stdout);
     }
     if ([[[NSProcessInfo processInfo] arguments] containsObject:@"--sticky-restore-check"]) {
@@ -1960,6 +1985,8 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     [editMenu addItemWithTitle:YSL(@"复制") action:@selector(copy:) keyEquivalent:@"c"];
     [editMenu addItemWithTitle:YSL(@"粘贴") action:@selector(paste:) keyEquivalent:@"v"];
     [editMenu addItemWithTitle:YSL(@"全选") action:@selector(selectAll:) keyEquivalent:@"a"];
+    [editMenu addItem:NSMenuItem.separatorItem];
+    [editMenu addItemWithTitle:YSL(@"创建或勾选待办") action:@selector(toggleTask:) keyEquivalent:@"l"];
     editMenuItem.submenu = editMenu;
     [mainMenu addItem:editMenuItem];
     NSApp.mainMenu = mainMenu;
@@ -2107,28 +2134,10 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     scrollView.hasVerticalScroller = NO;
     scrollView.autohidesScrollers = YES;
 
-    self.textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, PanelWidth - 40, 84)];
+    self.textView = [[YSMarkdownTextView alloc] initWithFrame:NSMakeRect(0, 0, PanelWidth - 40, 84) bodyFont:[self inputFont]];
     self.textView.delegate = self;
-    self.textView.editable = YES;
-    self.textView.selectable = YES;
-    self.textView.richText = NO;
-    self.textView.allowsUndo = YES;
-    self.textView.automaticQuoteSubstitutionEnabled = NO;
-    self.textView.automaticDashSubstitutionEnabled = NO;
-    self.textView.automaticTextReplacementEnabled = NO;
-    self.textView.continuousSpellCheckingEnabled = NO;
-    self.textView.grammarCheckingEnabled = NO;
-    self.textView.drawsBackground = NO;
-    self.textView.backgroundColor = [NSColor clearColor];
-    self.textView.textColor = [NSColor whiteColor];
-    self.textView.insertionPointColor = [NSColor whiteColor];
-    self.textView.font = [self inputFont];
-    self.textView.textContainerInset = NSMakeSize(2, 6);
-    self.textView.verticallyResizable = YES;
-    self.textView.horizontallyResizable = NO;
-    self.textView.autoresizingMask = NSViewWidthSizable;
-    self.textView.textContainer.widthTracksTextView = YES;
-    self.textView.textContainer.containerSize = NSMakeSize(PanelWidth - 44, CGFLOAT_MAX);
+    __weak typeof(self) weakSelf = self;
+    self.textView.layoutChanged = ^{ [weakSelf updatePanelSizeForContent]; };
     scrollView.documentView = self.textView;
 
     [contentView addSubview:self.statusLabel];
@@ -2327,8 +2336,23 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     [self updatePanelSizeForContent];
 }
 
-- (void)discardEditor {
+- (void)clearPendingOpen {
+    self.pendingOpenText = nil;
+    self.pendingOpenNoteURL = nil;
+    self.openingNote = NO;
+}
+
+- (void)clearEditorAndDraft {
+    [self clearPendingOpen];
+    [self.draftSaveTimer invalidate];
     self.textView.string = @"";
+    // A new capture cannot replay edits against offsets from the old one.
+    [self.textView.undoManager removeAllActions];
+    [self saveEditorDraft];
+}
+
+- (void)discardEditor {
+    [self clearEditorAndDraft];
     [self restoreHintText];
     self.isConfirmingClose = NO;
     [self.panel orderOut:nil];
@@ -2345,8 +2369,7 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 }
 
 - (void)saveEditorDraft {
-    NSString *text = self.pendingOpenText ?: self.textView.string ?: @"";
-    if (text.length == 0 && self.pendingOpenNoteURL) return;
+    NSString *text = self.textView.string ?: @"";
     NSURL *url = EditorDraftURL();
     NSFileManager *manager = [NSFileManager defaultManager];
     if (![manager createDirectoryAtURL:url.URLByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:nil]) return;
@@ -2398,16 +2421,13 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 }
 
 - (void)commitEditor {
-    if (self.pendingOpenNoteURL) {
+    NSString *text = [self.textView.string copy];
+    if (self.pendingOpenNoteURL && [text isEqualToString:self.pendingOpenText]) {
         [self openSavedNote:self.pendingOpenNoteURL];
         return;
     }
-    if (self.openingNote) {
-        self.statusLabel.stringValue = YSL(@"已保存，正在打开 Obsidian…");
-        return;
-    }
-    NSString *text = [self.textView.string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (text.length == 0) {
+    [self clearPendingOpen];
+    if (![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) {
         self.statusLabel.stringValue = YSL(@"还没有输入内容");
         NSBeep();
         return;
@@ -2432,7 +2452,7 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     }
 
     if (self.autoOpen && vaultURL && !environment[@"VOICE_NOTE_NO_OPEN"]) {
-        self.pendingOpenText = self.textView.string ?: text;
+        self.pendingOpenText = text;
         self.pendingOpenNoteURL = noteURL;
         [self openSavedNote:noteURL];
         return;
@@ -2441,12 +2461,7 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 }
 
 - (void)finishSavedEditor:(NSString *)message {
-    self.textView.string = @"";
-    self.pendingOpenText = nil;
-    self.pendingOpenNoteURL = nil;
-    self.openingNote = NO;
-    [self.draftSaveTimer invalidate];
-    [self saveEditorDraft];
+    [self clearEditorAndDraft];
     self.statusLabel.stringValue = message;
     [self updatePanelSizeForContent];
     if (self.closeAfterSave) {
@@ -2479,6 +2494,14 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
                             configuration:configuration
                         completionHandler:^(NSRunningApplication *app, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
+            // A checkbox edit, pin or new save can supersede this request.
+            if (weakSelf.pendingOpenNoteURL != noteURL) return;
+            if (![weakSelf.textView.string isEqualToString:weakSelf.pendingOpenText]) {
+                [weakSelf clearPendingOpen];
+                [weakSelf restoreHintText];
+                [weakSelf saveEditorDraft];
+                return;
+            }
             if (!app || error) {
                 YSLog(@"Obsidian open rejected path=%@ error=%@", noteURL.path, error);
                 [weakSelf noteOpenFailed:error.localizedDescription];
@@ -2492,7 +2515,6 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 
 - (void)noteOpenFailed:(NSString *)message {
     self.openingNote = NO;
-    if (self.pendingOpenText) self.textView.string = self.pendingOpenText;
     [self updatePanelSizeForContent];
     [NSApp activateIgnoringOtherApps:YES];
     [self.panel makeKeyAndOrderFront:nil];
@@ -2586,24 +2608,8 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     note.textScrollView.borderType = NSNoBorder;
     note.textScrollView.hasVerticalScroller = YES;
     note.textScrollView.autohidesScrollers = YES;
-    note.textView = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(frame) - 40, 100)];
+    note.textView = [[YSMarkdownTextView alloc] initWithFrame:NSMakeRect(0, 0, NSWidth(frame) - 40, 100) bodyFont:[self inputFont]];
     note.textView.delegate = self;
-    note.textView.richText = NO;
-    note.textView.allowsUndo = YES;
-    note.textView.automaticQuoteSubstitutionEnabled = NO;
-    note.textView.automaticDashSubstitutionEnabled = NO;
-    note.textView.automaticTextReplacementEnabled = NO;
-    note.textView.continuousSpellCheckingEnabled = NO;
-    note.textView.drawsBackground = NO;
-    note.textView.textColor = [NSColor whiteColor];
-    note.textView.insertionPointColor = [NSColor whiteColor];
-    note.textView.font = [self inputFont];
-    note.textView.textContainerInset = NSMakeSize(2, 6);
-    note.textView.verticallyResizable = YES;
-    note.textView.horizontallyResizable = NO;
-    note.textView.autoresizingMask = NSViewWidthSizable;
-    note.textView.textContainer.widthTracksTextView = YES;
-    note.textView.textContainer.containerSize = NSMakeSize(NSWidth(frame) - 44, CGFLOAT_MAX);
     note.textView.string = text ?: @"";
     note.textScrollView.documentView = note.textView;
     [content addSubview:note.textScrollView];
@@ -2648,8 +2654,8 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     return note;
 }
 
-- (void)saveStickyNotes {
-    if (self.savingStickies) return;
+- (BOOL)saveStickyNotes {
+    if (self.savingStickies) return NO;
     self.savingStickies = YES;
     NSURL *url = StickyStoreURL();
     NSError *error = nil;
@@ -2657,15 +2663,17 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
                                   withIntermediateDirectories:YES attributes:nil error:&error]) {
         YSLog(@"cannot create sticky store directory: %@", error);
         self.savingStickies = NO;
-        return;
+        return NO;
     }
     NSMutableArray *records = [NSMutableArray array];
     for (YSStickyNote *note in self.stickyNotes) [records addObject:note.dictionaryRepresentation];
     NSDictionary *store = @{@"version": @1, @"notes": records};
     NSData *data = [NSPropertyListSerialization dataWithPropertyList:store format:NSPropertyListBinaryFormat_v1_0 options:0 error:&error];
-    if (!data || ![data writeToURL:url options:NSDataWritingAtomic error:&error]) YSLog(@"cannot save stickies: %@", error);
+    BOOL saved = data && [data writeToURL:url options:NSDataWritingAtomic error:&error];
+    if (!saved) YSLog(@"cannot save stickies: %@", error);
     self.savingStickies = NO;
     [self refreshStickyCount];
+    return saved;
 }
 
 - (void)refreshStickyCount {
@@ -2721,9 +2729,18 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     frame.size.height = MAX(frame.size.height, StickyMinimumHeight);
     frame.origin.y = top - frame.size.height;
     YSStickyNote *note = [self createStickyWithText:text frame:frame floating:self.stickyDefaultLevel == 0];
+    // Only retire the quick draft once the sticky store owns a durable copy.
+    if (![self saveStickyNotes]) {
+        [self.stickyNotes removeObjectIdenticalTo:note];
+        note.panel.delegate = nil;
+        [note.panel close];
+        [self refreshStickyCount];
+        [self saveEditorDraft];
+        [self showFailure:YSL(@"无法保存便签内容")];
+        return;
+    }
     [note.panel makeKeyAndOrderFront:nil];
     [note.panel makeFirstResponder:note.textView];
-    [self saveStickyNotes];
     [self discardEditor];
     [note.dragHandle animateAttachment];
     YSLog(@"pinned editor as sticky %@", note.identifier);
@@ -2781,8 +2798,8 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 }
 
 - (BOOL)saveStickyCopy:(YSStickyNote *)note {
-    NSString *text = [note.textView.string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-    if (!text.length) return YES;
+    NSString *text = note.textView.string;
+    if (![text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) return YES;
     NSError *error = nil;
     NSURL *url = WriteNote(text, ConfiguredNotesFolder(), &error);
     if (!url) { [self showStickyError:error.localizedDescription forNote:note]; return NO; }
@@ -2919,7 +2936,7 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
         [self.panel setFrame:newFrame display:YES animate:NO];
         self.suppressWindowMoveSave = NO;
     }
-    [self.textView scrollRangeToVisible:self.textView.selectedRange];
+    if (!self.textView.togglingTask) [self.textView scrollRangeToVisible:self.textView.selectedRange];
 }
 
 - (NSScreen *)panelScreen {
@@ -3016,6 +3033,9 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
         }
         return;
     }
+    if (self.pendingOpenNoteURL && ![self.textView.string isEqualToString:self.pendingOpenText]) {
+        [self clearPendingOpen];
+    }
     if (self.panel.isVisible) {
         [self restoreHintText];
     }
@@ -3029,13 +3049,15 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 - (BOOL)textView:(NSTextView *)textView doCommandBySelector:(SEL)commandSelector {
     if (textView.hasMarkedText) return NO;
     YSStickyNote *note = [self stickyForTextView:textView];
+    if (commandSelector == @selector(insertLineBreak:) && (note || textView == self.textView))
+        return [(YSMarkdownTextView *)textView continueTask];
     if (note) {
         if (commandSelector == @selector(insertNewline:)) {
             if ([NSApp currentEvent].modifierFlags & NSEventModifierFlagCommand) {
                 [self commitSticky:note];
                 return YES;
             }
-            return NO;
+            return [note.textView continueTask];
         }
         if (commandSelector == @selector(cancelOperation:)) {
             [note.panel makeFirstResponder:nil];
@@ -3047,7 +3069,7 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     if (commandSelector == @selector(insertNewline:)) {
         NSEvent *event = [NSApp currentEvent];
         if (event.modifierFlags & NSEventModifierFlagShift) {
-            return NO;
+            return [self.textView continueTask];
         }
         [self commitEditor];
         return YES;
@@ -3305,6 +3327,7 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
         YSRow(YSL(@"关闭时"), self.settingsStickyCloseControl), YSHelp(YSL(@"关闭会移除这张便签。“另存后关闭”会先将正文保存到速记库。") )]);
     NSView *stickyGuide = YSSection(YSL(@"留在手边，随时继续"), @[
         YSHelp(YSL(@"点击速记框右上角的图钉，将当前内容转为独立便签。快捷键仍可呼出新的速记框。") ),
+        YSHelp(YSL(@"两个输入框都支持 Markdown。按 ⌘L 创建待办，点击方框勾选。便签里按回车续写下一项，空项再按回车结束。")),
         YSHelp(YSL(@"回车换行 · ⌘ 回车另存速记 · Esc 退出编辑\n左上圆点移动 · 右下手柄调整大小") ),
         YSHelp(YSL(@"正文、位置、尺寸与层级自动保存在本机，重新启动后恢复。") )]);
     NSButton *newSticky = [NSButton buttonWithTitle:YSL(@"新建空白便签") target:self action:@selector(showStickyFromMenu:)];
@@ -3497,10 +3520,10 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
     [defaults setObject:self.inputFontFamily forKey:@"inputFontFamily"];
     [defaults setDouble:self.inputFontSize forKey:@"inputFontSize"];
     if (self.textView) {
-        self.textView.font = [self inputFont];
+        self.textView.bodyFont = [self inputFont];
         [self updatePanelSizeForContent];
     }
-    for (YSStickyNote *note in self.stickyNotes) note.textView.font = [self inputFont];
+    for (YSStickyNote *note in self.stickyNotes) note.textView.bodyFont = [self inputFont];
 }
 
 - (void)stickyOptionsChanged:(id)sender {
@@ -3718,22 +3741,38 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 
 @end
 
+static BOOL YSPreviewContainsURL(NSString *directory, NSURL *url) {
+    // macOS may spell /private/tmp as /tmp only once a path exists.
+    NSString *path = url.path;
+    if (!path.isAbsolutePath) return NO;
+    while (path.length > 1 && ![NSFileManager.defaultManager fileExistsAtPath:path])
+        path = path.stringByDeletingLastPathComponent;
+    path = path.stringByResolvingSymlinksInPath;
+    NSString *root = directory.stringByResolvingSymlinksInPath;
+    return [path isEqualToString:root] || [path hasPrefix:[root stringByAppendingString:@"/"]];
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
         ConfigurePreviewEnvironment();
         YSConfigureLocalization(YSPreferences());
         NSArray<NSString *> *arguments = [[NSProcessInfo processInfo] arguments];
-        if ([arguments containsObject:@"--preview-isolation-check"]) {
+        if ([arguments containsObject:@"--preview-isolation-check"] || YSMarkdownCheckRequested(arguments)) {
             NSString *directory = [NSBundle.mainBundle objectForInfoDictionaryKey:@"YinSuPreviewDirectory"];
-            NSString *prefix = [directory stringByAppendingString:@"/"];
             BOOL safe = directory.isAbsolutePath &&
                 [NSProcessInfo.processInfo.environment[@"YIN_SU_ISOLATED"] boolValue] &&
-                [ConfiguredNotesFolder().path hasPrefix:prefix] &&
-                [StickyStoreURL().path hasPrefix:prefix] && [EditorDraftURL().path hasPrefix:prefix] &&
+                YSPreviewContainsURL(directory, ConfiguredNotesFolder()) &&
+                YSPreviewContainsURL(directory, StickyStoreURL()) && YSPreviewContainsURL(directory, EditorDraftURL()) &&
                 [NSProcessInfo.processInfo.environment[@"VOICE_NOTE_NO_OPEN"] boolValue] &&
                 [NSProcessInfo.processInfo.environment[@"VOICE_NOTE_NO_CLIPBOARD"] boolValue];
-            printf("previewRelaunchIsolated=%d\n", safe);
-            return safe ? EXIT_SUCCESS : EXIT_FAILURE;
+            if (!safe) {
+                fprintf(stderr, "Checks require a disposable preview app with isolated data.\n");
+                return EXIT_FAILURE;
+            }
+            if ([arguments containsObject:@"--preview-isolation-check"]) {
+                printf("previewRelaunchIsolated=1\n");
+                return EXIT_SUCCESS;
+            }
         }
         if ([arguments containsObject:@"--glass-preferences-check"]) {
             RunGlassPreferencesCheck();
