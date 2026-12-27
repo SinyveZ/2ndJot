@@ -6,97 +6,91 @@
 
 [English](#english) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
-双轨记是一款 macOS 速记工具：在 AI 执行任务时，或在任意工作占用主进程时，有新想法，先记下来，存为本地 Markdown，或钉成桌面便签。
+双轨记是一款 macOS 菜单栏速记工具。AI 还在跑上一个任务，你已经想到了下一条提示词。按 **⌃⇧Space** 记下来，钉成桌面便签，或存进 Obsidian。等准备好发给 AI 时，点一下星星整理措辞，再复制出去。
 
-![快捷输入框与桌面便签](docs/media/workflow-preview.png)
+<p align="center">
+  <img src="docs/media/optimizer-quick-dark.png" width="480" alt="快捷输入框，右上角依次是优化提示词、复制全文、存盘和图钉">
+</p>
+
+> **[1.9.1 源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** 包含提示词优化、Markdown 待办、全文复制和便签原位恢复。[从源码构建](#build-mac)即可使用。
+>
+> **[下载 v1.6.0 安装包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip)** 可直接使用速记、便签和 Markdown 存盘，尚未包含上述新功能。
 
 ## 为什么做双轨记
 
-我在用 AI 做 vibe coding 时，会遇到这样的情况：AI 编程工具（harness）还在执行当前的任务，我的思路已经往前走了。有时是接下来想做的调整，有时是另一个方向的想法。
+我在用 AI 做 vibe coding 时，AI 编程工具（harness）还在执行当前的任务，我的思路已经往前走了。有时是接下来想做的调整，有时是另一个方向的想法。
 
-但这时我没法直接把它们发给 AI：它还在工作，或者我需要顾及额度限制，或是我的注意力有限，不足以同时推进多个工作。我需要先把这些想法记下来，等合适的时候再发给它。
+但这时我没法直接把它们发给 AI。它还在工作，或者我需要顾及额度限制，或是我的注意力有限，不足以同时推进多个工作。我需要先把这些想法记下来，等合适的时候再发给它。
 
-所以我做了双轨记。当前任务继续跑，我按一下快捷键，把想法先记下来：存进 Obsidian，或留成桌面便签，稍后再整理或推进。
+所以我做了双轨记。当前任务继续跑，我按一下快捷键，把想法先记下来，存进 Obsidian，或留成桌面便签，稍后再整理或推进。
 
-“双轨”就是这两条同时进行的线：一条是正在推进的工作，一条是先记下、稍后处理的想法。
+“双轨”就是这两条同时进行的线。一条是正在推进的工作，一条是先记下、稍后处理的想法。
+
+## 用星星整理提示词
+
+比如你口述了一段排查需求，想让 AI 先查原因，别急着改代码。点右上角的星星，预览里可以切换**原文**和**优化稿**，确认“先别改代码”这条限制还在。
+
+<p align="center">
+  <img src="docs/media/optimizer-preview-zh-Hans.png" width="540" alt="提示词预览示例，优化稿将 CSV 导出异常分成现象与排查顺序，并保留先不要改代码的要求"><br>
+  <em>模拟回复示例，实际措辞由所选模型生成。</em>
+</p>
+
+1. **首次设置**　点快捷输入框或便签上的星星，进入 **设置 → 提示词**。选择 OpenAI、DeepSeek、Kimi、通义千问、智谱 GLM 或豆包，填入自己的 API Key，确认模型 ID，点 **保存并使用**。保存配置时不会发送请求。
+2. **整理全文**　回到原窗口点星星。即使只选中一小段，也会把**当前窗口的全文**和[编辑规则](src/Resources/PromptOptimizer.md)发给选定的服务商。模型的任务是改写提示词。简短请求可以保留原样，复杂请求可用 Markdown 梳理目标、约束和核对方法。
+3. **决定是否采用**　点 **复制优化稿** 就能粘贴给其他 AI，也可以点 **替换原文**，之后按 **⌘Z** 撤销。预览期间改动原文会阻止替换，优化稿仍可复制。
+
+日常速记、保存、便签和复制在本机完成，无需 API Key。密钥按服务商保存在这台 Mac 的钥匙串中。使用星星前请去掉敏感信息，API 费用与数据保留取决于服务商。Obsidian 同步和输入法的语音服务由它们各自控制。
+
+[设置截图](docs/media/optimizer-setup-zh-Hans.png) · [优化原则与改写实例](docs/PROMPT_OPTIMIZATION.md) · [隐私说明](SECURITY.md)
 
 ## 快捷输入与桌面便签
 
-默认按 **⌃⇧Space（Control + Shift + Space）** 呼出快捷输入框。
+| 想做什么 | 怎么做 |
+| --- | --- |
+| 随手记一句 | 按 **⌃⇧Space** 或左键点菜单栏图标。沿用当前输入法，也能用它的语音输入。 |
+| 直接新建便签 | 按 **⌃⇧K**，原快捷框的草稿会保留。可以同时打开多张便签。 |
+| 把草稿留在桌面 | 点图钉。拖动左上圆点移动便签，拖动右下角调整大小。内容、位置、尺寸和置顶状态自动保存。 |
+| 发给其他应用 | 点右上角两张叠放的纸，复制当前窗口的完整 Markdown 原文。只想复制选区时按 **⌘C**。 |
+| 存进笔记库 | 快捷框按 **回车** 或点软盘。便签按 **⌘↩** 另存，原便签保留。关闭便签时也可以选择另存。 |
 
-| 去向    | 怎么做                                                      |
-| ----- | -------------------------------------------------------- |
-| 存进笔记库 | 按回车或点击软盘，保存为独立的 `.md` 文件；可在保存后自动打开 Obsidian。             |
-| 留在桌面上 | 点击图钉，变成便签；内容、位置、层级和尺寸自动保留。关闭时亦可选择是否另存为 Markdown。便签可存在多个。 |
+重启后，贴着屏幕边缘的便签也会回到原位。断开显示器后，如果拖动点完全离屏，便签会暂时移到可见区域。只要没移动或缩放它，接回显示器再打开双轨记，仍会按原位置恢复。
 
-从 1.8.1 源码版起，点快捷输入框或便签右上角的**复制全文**按钮（两张叠放的纸），即可复制当前窗口的 Markdown 原文。按钮短暂变成对勾。只想复制选中的文字时，按 **⌘C**。
+## 用 Markdown 做待办清单
 
-便签里回车换行，**⌘↩** 另存为 Markdown。拖动左上圆点移动窗口，拖动右下角调整便签大小。输入框和便签的玻璃外观可分别设置。
+<p align="center">
+  <img src="docs/media/optimizer-sticky-dark.png" width="420" alt="桌面便签里的周末清单，第一项已勾选">
+</p>
 
-你可以沿用当前输入法，包括它提供的语音输入，让空中飞行的新灵感更快落在纸面上。
+在任一窗口输入 `- [ ] 买牛奶`，或选中几行按 **⌘L** 转成清单。点击方框或在待办行按 **⌘L** 切换完成状态。按 **⌘Z** 撤销。换行会续写下一项，在空待办上换行会结束清单。
 
-重启后，贴着屏幕边缘放的便签也会回到原位。如果拔掉显示器后左上角拖动点完全在屏幕外，便签会暂时移到能看见的地方。只要没移动或缩放它，接回显示器再打开双轨记，仍会按原位置恢复。
-
-## 用星星整理提示词（1.9 源码版）
-
-1. 点快捷输入框或便签右上角、复制按钮左边的星星。首次会打开 **设置 → 提示词**。选择 OpenAI、DeepSeek、Kimi、通义千问、智谱 GLM 或豆包，填入自己的 API Key，确认模型 ID，点 **保存并使用**。保存时不会发出请求。
-2. 回到原窗口，点星星。即使只选中一小段，也会把**当前窗口全文**和[编辑规则](src/Resources/PromptOptimizer.md)发给选定的服务商。模型只负责改写，短句可以保留原样，复杂请求按需加上 Markdown 标题和列表。
-3. 在 **原文** 和 **优化稿** 之间切换，核对数字、限制和语气。点 **复制优化稿** 就能直接粘贴给 AI。点 **替换原文** 后可按 **⌘Z** 撤销。如果原文已经改动，只能复制，避免覆盖刚写的内容。
-
-[规则依据与改写示例](docs/PROMPT_OPTIMIZATION.md) · [设置截图](docs/media/optimizer-setup-zh-Hans.png) · [预览截图（模拟回复）](docs/media/optimizer-preview-zh-Hans.png)
-
-## 快捷键与回车习惯（1.8 源码版）
-
-按 **⌃⇧K（Control + Shift + K）** 直接新建一张空白便签，光标已就位。快捷输入框里的草稿会保留。两组快捷键都能在“设置 → 通用 → 全局快捷键”里单独录制或恢复默认。录制便签快捷键时按 Delete 可以停用它。
-
-快捷输入框默认 **回车保存，Shift + 回车换行**。常写多行 Markdown 时，可在“设置 → 通用 → 快捷输入框的回车键”选择 **回车换行，Shift + 回车保存**。换行键也负责续写待办和结束清单。便签里的按键保持不变。
-
-## 用便签做待办清单（1.7 起）
-
-![双轨记里的周末清单](docs/media/markdown-sticky-dark.png)
-
-在速记框或便签里输入 `- [ ] 买牛奶`，也可以选中几行文字按 **⌘L**，一次变成清单。点击方框就能勾选或取消，**⌘Z** 可以撤销。把光标放在一条待办里按 **⌘L** 也能切换完成状态。
-
-| 操作 | 快捷输入框（默认） | 桌面便签 |
-| --- | --- | --- |
-| 在行末续写下一项 | ⇧↩ | ↩ |
-| 在空待办上结束清单 | ⇧↩ | ↩ |
-| 存成独立 Markdown 文件 | ↩ | ⌘↩，原便签保留 |
-
-标题、粗体、斜体、删除线、代码、引用、列表和链接会随输入显示样式。右键选择“显示 Markdown 原文”可查看和编辑全部标记。勾选会在原文中写入 `- [x]`。另存的文件是当时的副本，之后勾选便签不会改动已有文件。
+标题、粗体、斜体、删除线、代码、引用、列表和链接会随输入显示样式。右键选择 **显示 Markdown 原文** 可编辑全部标记。勾选会写入 `- [x]`。另存的文件保留当时的内容，之后勾选便签不会改动旧文件。
 
 ## 开始使用
 
-安装包适用于 **Apple Silicon Mac**，最低系统版本为 macOS 13。
+<a name="build-mac"></a>
 
-[下载 v1.6.0 安装包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip) · [源码包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-source.zip) · [SHA-256 校验值](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-SHA256SUMS.txt) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
+**使用 1.9.1 源码版**　准备好 clang、macOS 26 或更新的 SDK 和 Python 3。[下载当前源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)并解压，在项目根目录运行以下命令。更多细节见[构建说明](docs/DEVELOPMENT.md)。
 
-也可以[从源码构建](docs/DEVELOPMENT.md)。
+```sh
+./build.sh
+open /private/tmp/YinSu-build/2ndJot.app
+```
 
-1. 下载并解压安装包，将 `2ndJot.app` 放入“应用程序”文件夹。
-2. 打开应用，右键菜单栏图标，在 **设置 → 通用 → 保存位置** 选择 Obsidian 库或库内文件夹。
-3. 按 **⌃⇧Space**，输入想法，回车存盘，或点击图钉留为便签。便签可同时存在多个。
-4. 退出快捷输入时，按下Esc或再次按下快捷键 **⌃⇧Space 即可。**
+**使用已发布的 v1.6.0**　适用于 Apple Silicon Mac，最低系统版本为 macOS 13。解压后将 `2ndJot.app` 放入“应用程序”文件夹。安装包尚未经过 Apple 公证，首次打开若被 macOS 拦截，可参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
 
-Markdown 保存位置需要选择 Obsidian 库；桌面便签可以独立使用，无需 Obsidian。菜单栏图标左键呼出输入框，右键打开菜单。
+[下载 v1.6.0](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip) · [v1.6.0 源码包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-source.zip) · [SHA-256 校验值](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-SHA256SUMS.txt) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
 
-安装包尚未经过 Apple 公证；首次打开若被 macOS 拦截，可参考 [Apple 官方说明](https://support.apple.com/en-us/102445)。
+**第一次打开**　右键点菜单栏图标，在 **设置 → 通用 → 保存位置** 选择 Obsidian 库或库内文件夹。只用便签可以跳过这一步。按 **⌃⇧Space** 打开快捷框，按 **Esc** 或再按一次快捷键退出。
 
-## 中英文界面
-
-支持简体中文与 English，默认跟随系统语言。在 **设置 → 通用 → 界面语言** 中随时切换，无需重启。
-
-## 本地记录
-
-日常速记、保存、便签和复制在本机完成，无需注册账号。提示词优化可选，配置后只有点击星星才会发送正文。密钥按服务商存入这台 Mac 的钥匙串。API 费用与数据保留取决于服务商，发送前请去掉敏感信息。Obsidian 的同步和输入法的语音服务由它们各自控制。
+- 快捷框默认回车保存、Shift + 回车换行。在 **设置 → 通用** 可互换这两个操作。便签始终用回车换行。
+- 两组全局快捷键都可以改。录制便签快捷键时按 Delete 可以停用它。输入框和便签的玻璃外观可以分别设置。
+- 界面默认跟随系统。在 **设置 → 通用 → 界面语言** 随时切换简体中文或 English，无需重启。
 
 ## 反馈与贡献
 
-欢迎通过 [Issues](https://github.com/SinyveZ/2ndJot/issues) 反馈使用感受和问题。构建与开发见[开发说明](docs/DEVELOPMENT.md)，提交修改前请阅读[贡献指南](CONTRIBUTING.md)。
+欢迎在 [Issues](https://github.com/SinyveZ/2ndJot/issues) 分享使用感受或反馈问题。提交修改前请阅读[贡献指南](CONTRIBUTING.md)。
 
-## 许可证
-
-[MIT](LICENSE)。
+[MIT 许可证](LICENSE)
 
 ---
 
@@ -108,9 +102,15 @@ Markdown 保存位置需要选择 Obsidian 库；桌面便签可以独立使用�
 
 [简体中文](#chinese) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-2ndJot is a quick capture app for macOS. If an idea comes to you while AI is running a task or you’re focused on other work, jot it down and save it as local Markdown or pin it to your desktop as a sticky note.
+2ndJot is a macOS menu bar app for quick notes. When your AI coding tool is still working and you already have the next prompt in mind, press **Control + Shift + Space**. Pin the idea to your desktop or save it to Obsidian. When you’re ready, click the stars to polish the prompt and copy it into your AI tool.
 
-![Quick capture and desktop sticky notes](docs/media/workflow-preview.en.png)
+<p align="center">
+  <img src="docs/media/optimizer-quick-light.png" width="480" alt="Quick Capture with buttons to polish a prompt, copy all text, save and pin">
+</p>
+
+> **[Source version 1.9.1](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** includes prompt editing, Markdown checklists, Copy All Text and improved sticky note positioning after restart. [Build it on your Mac](#build-en).
+>
+> **[Download v1.6.0 for Mac](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip)** for quick capture, sticky notes and Markdown files. This download predates the features above.
 
 ## Why I built 2ndJot
 
@@ -122,82 +122,70 @@ That’s why I built 2ndJot. While the current task keeps running, I press a sho
 
 The Chinese name, 双轨记, refers to those two tracks. One is the work already underway. The other is for ideas I’ve set aside for later.
 
+## Polish a prompt
+
+Say you’ve dictated a bug report and want the AI to investigate before changing any code. Click the stars, then switch between **Original** and **Revised** to make sure the instruction to leave the code alone is still there.
+
+<p align="center">
+  <img src="docs/media/optimizer-preview-en.png" width="540" alt="Prompt preview showing a CSV export problem and the order of investigation, with the instruction to leave the code unchanged"><br>
+  <em>Simulated response. Your chosen model supplies the actual wording.</em>
+</p>
+
+1. **Set up a provider.** Click the stars in Quick Capture or a sticky note to open **Settings → Prompts**. Pick OpenAI, DeepSeek, Kimi, Qwen, GLM or Doubao. Enter your own API key, check the model ID and click **Save & Use**. Saving sends no request.
+2. **Polish the draft.** Back in the editor, click the stars to send **the entire current window’s text**, even with a selection, and the [editing rules](src/Resources/PromptOptimizer.md) to your provider. The rules ask the model to edit the prompt. Short requests can stay as written. Longer ones can use Markdown to clarify goals, constraints and how to check the result.
+3. **Choose what to keep.** Click **Copy Revision** to paste the result into another app or **Replace Original** to apply it. Press **⌘Z** to undo. If you edit the original during review, you can still copy the revision, but replacement is disabled while the texts differ.
+
+Capturing, saving and copying notes work locally without an API key. Keys are stored separately in this Mac’s Keychain. Remove sensitive information before clicking the stars. Your provider handles API billing and data retention. Obsidian manages its own sync, and your input method handles any dictation service it provides.
+
+[Settings screenshot](docs/media/optimizer-setup-en.png) · [Editing principles and examples in Chinese](docs/PROMPT_OPTIMIZATION.md) · [Privacy](SECURITY.md)
+
 ## Quick Capture and desktop sticky notes
 
-By default, press **Control + Shift + Space** to open Quick Capture. You can change the shortcut in Settings.
-
-| Where it goes | What to do |
+| What you want to do | How to do it |
 | --- | --- |
-| Your note library | Press Return or click the floppy disk icon to save a separate `.md` file. You can have 2ndJot open it in Obsidian after saving. |
-| Your desktop | Click the pin to make a sticky note. Its text, position, window level, and size are kept automatically. When you close a note, you can choose whether to save a Markdown copy. You can keep **multiple desktop sticky notes at the same time**. |
+| Jot down an idea | Press **Control + Shift + Space** or left-click the menu bar icon. Keep using your usual input method, including any voice input it offers. |
+| Start a new sticky note | Press **Control + Shift + K**. Your Quick Capture draft stays intact. You can keep multiple sticky notes open at once. |
+| Pin a draft | Click the pin. Drag the upper left circle to move the note or the lower right corner to resize it. Text, position, size and window level are saved automatically. |
+| Copy to another app | Click the two overlapping pages to copy the full Markdown source. To copy just the selection, press **⌘C**. |
+| Save to your vault | Press **Return** or click the floppy disk in Quick Capture. In a sticky note, **⌘↩** saves a copy and leaves the note open. You can also save a copy when closing it. |
 
-In source builds from 1.8.1, click **Copy All Text** (two overlapping pages) in the upper right of Quick Capture or any sticky note. A checkmark briefly confirms that the entire Markdown source was copied. Use **Command + C** to copy just the selection.
+Sticky notes reopen where you left them, even along the Dock. If a disconnected display leaves the drag handle offscreen, the note temporarily appears on a connected display. Leave its size and position unchanged to recover the original placement the next time you launch with that display connected.
 
-In a sticky note, press Return for a new line or **Command + Return** to save a Markdown copy. Drag the circle at the upper left to move the window, or drag the lower right corner to resize a sticky note. Quick Capture and sticky notes have separate glass settings.
+## Make a Markdown checklist
 
-Keep using your usual input method, including any voice input it offers, to get a fleeting idea onto the page a little faster.
+<p align="center">
+  <img src="docs/media/optimizer-sticky-light.png" width="420" alt="Weekend checklist in a sticky note with the first item checked">
+</p>
 
-Sticky notes reopen where you left them, even along the Dock. If a disconnected display leaves the drag handle offscreen, the note appears on a connected display temporarily. Leave its position and size alone to recover the original placement the next time you launch with that display connected.
-
-## Polish a prompt (1.9 source build)
-
-1. Click the stars next to Copy All Text in either editor. On first use, **Settings → Prompts** opens. Pick OpenAI, DeepSeek, Kimi, Qwen, GLM or Doubao. Enter your API key, check the model ID and click **Save & Use**. Saving sends no request.
-2. Return to the editor and click the stars. This sends **the entire current draft**, even with a selection, plus the [editing rules](src/Resources/PromptOptimizer.md) to the selected provider. The rules ask the model to edit the prompt, preserve short requests and use Markdown where it helps.
-3. Switch between **Original** and **Revised** to check the wording. Choose **Copy Revision** to keep the original, or **Replace Original** to apply the edit. Press **⌘Z** to undo. Editing the original disables replacement while the texts differ.
-
-[Principles and examples in Chinese](docs/PROMPT_OPTIMIZATION.md) · [Setup](docs/media/optimizer-setup-en.png) · [Preview with a simulated response](docs/media/optimizer-preview-en.png)
-
-## Shortcuts and Return (1.8 source build)
-
-Press **Control + Shift + K** to start typing in a new blank sticky note. Your Quick Capture draft stays intact. Change or reset either shortcut in **Settings → General → Global Shortcuts**. Press Delete while recording the sticky note shortcut to disable it.
-
-By default, Return saves and Shift + Return adds a line. For longer Markdown drafts, go to **Settings → General → Return in Quick Capture** and choose Return for a new line and Shift + Return to save. The new line key also continues and ends checklists. Sticky note keys stay the same.
-
-## Make a checklist (since 1.7)
-
-![Weekend checklist in a sticky note](docs/media/markdown-sticky-light.png)
-
-Type `- [ ] Buy milk` in Quick Capture or a sticky note. You can also select several lines and press **⌘L** to turn them into a checklist. Click a box or press **⌘L** on a task to toggle it. Press **⌘Z** to undo.
-
-| Action | Quick Capture (default) | Sticky note |
-| --- | --- | --- |
-| Add a task at the end of a line | Shift + Return | Return |
-| Finish the list on an empty task | Shift + Return | Return |
-| Save a Markdown copy | Return | Command + Return keeps the sticky open |
+Type `- [ ] Buy milk` in either editor, or select several lines and press **⌘L** to make a checklist. Click a box or press **⌘L** on a task to toggle it. Press **⌘Z** to undo. A new line continues the list. A new line on an empty task ends it.
 
 Both editors style headings, bold, italics, strikethrough, code, quotes, lists and links as you type. Right-click and choose **Show Markdown Source** to edit every marker. Completed tasks use `- [x]`. Each saved file is a snapshot. Checking a task later only updates the sticky note.
 
 ## Getting started
 
-The installer requires an **Apple Silicon Mac** and macOS 13 or later.
+<a name="build-en"></a>
 
-[Download v1.6.0 for Mac](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip) · [Source ZIP](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-source.zip) · [SHA-256 checksums](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-SHA256SUMS.txt) · [Release notes](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
+**Build 1.9.1 from source** with clang, a macOS 26 or newer SDK and Python 3. [Download the current source](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip), unzip it and run these commands in the project directory. See the [build instructions](docs/DEVELOPMENT.md) for details.
 
-You can also [build from source](docs/DEVELOPMENT.md).
-
-1. Download and unzip the installer, then move `2ndJot.app` into Applications.
-2. Open the app and right-click its menu bar icon. In **Settings → General → Save Location**, choose an Obsidian vault or a folder inside it.
-3. Press **Control + Shift + Space** and enter a thought. Press Return to save it or click the pin to keep it as a sticky note. You can keep multiple desktop sticky notes open at once.
-4. To close Quick Capture, press **Esc** or press the same shortcut again (**Control + Shift + Space** by default).
-
-Saving Markdown requires an Obsidian vault. Desktop sticky notes work on their own, without Obsidian. Left-click the menu bar icon to open Quick Capture, and right-click it to open the menu.
+```sh
+./build.sh
+open /private/tmp/YinSu-build/2ndJot.app
+```
 
 <a name="compatibility-and-first-launch"></a>
 
-Apple has not notarized the package. If macOS blocks it on first launch, see [Apple’s instructions](https://support.apple.com/en-us/102445).
+**Install the published v1.6.0** on an Apple Silicon Mac running macOS 13 or later. Unzip the package and move `2ndJot.app` to Applications. Apple has not notarized the package. If macOS blocks it on first launch, see [Apple’s instructions](https://support.apple.com/en-us/102445).
 
-## English and Simplified Chinese
+[Download v1.6.0](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip) · [v1.6.0 source ZIP](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-source.zip) · [SHA-256 checksums](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-SHA256SUMS.txt) · [Release notes](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
 
-2ndJot supports English and Simplified Chinese and follows your system language by default. Switch at any time in **Settings → General → App language**. The change takes effect immediately, without restarting.
+**On first launch**, right-click the menu bar icon and choose an Obsidian vault or a folder inside it in **Settings → General → Save Location**. Skip this step if you only need sticky notes. Press **Control + Shift + Space** to open Quick Capture. Press **Esc** or the shortcut again to close it.
 
-## Local storage
-
-Capturing, saving and copying notes work locally without an account. Prompt optimization is optional. Once configured, clicking the stars sends the current text to your provider. API keys are stored separately in this Mac’s Keychain. Remove sensitive information first. Your provider handles billing and data retention. Obsidian manages its own sync, and your input method handles any dictation service it provides.
+- In Quick Capture, Return saves and Shift + Return adds a line by default. Swap these actions in **Settings → General**. Return always adds a line in sticky notes.
+- Both global shortcuts are customizable. Press Delete while recording the sticky note shortcut to disable it. Quick Capture and sticky notes have separate glass settings.
+- 2ndJot follows the system language by default. Switch between English and Simplified Chinese in **Settings → General → App language** without restarting.
 
 ## Feedback and contributions
 
-Share feedback or report a problem in [Issues](https://github.com/SinyveZ/2ndJot/issues). See the [development notes](docs/DEVELOPMENT.md) for build instructions and read the [contribution guide](CONTRIBUTING.md) before submitting changes.
+Share feedback or report a problem in [Issues](https://github.com/SinyveZ/2ndJot/issues). Please read the [contribution guide](CONTRIBUTING.md) before submitting changes.
 
-## License
-
-[MIT](LICENSE).
+[MIT License](LICENSE)

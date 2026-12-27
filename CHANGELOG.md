@@ -36,9 +36,9 @@
 - 保存时保留缩进与行尾空格。钉住成功才清掉快捷框草稿和撤销记录。打开已保存文件失败后再编辑，保留最新内容。
 - Both editors now preview Markdown and support clickable tasks, multiline conversion with ⌘L and automatic checklist continuation. Saves preserve indentation and trailing spaces.
 
-## 1.6.0（私有预览，build 18，2026-11-17）
+## 1.6.0（正式发布，build 18，2026-11-18）
 
-Private preview; no public release yet. Earlier versions were used locally.
+[First public release · 首个公开版本](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
 
 - English and Simplified Chinese UI, following the system language by default. Switch immediately in Settings → General → App language without restarting.
 - Language changes preserve note text, custom hints, shortcuts, save location, and glass settings. Native macOS dialogs keep the macOS language.
@@ -101,7 +101,7 @@ Private preview; no public release yet. Earlier versions were used locally.
 ## 1.4.0（2026-10-23）
 
 - 项目更名「音速」（YinSu），bundle id 改为 com.sinyve.YinSu，旧版设置自动迁移
-- 项目迁移到独立仓库 `~/项目/音速`，建立 git 历史
+- 将项目迁移到独立 Git 仓库
 - 内部符号前缀 VNB → YS，日志改为 /tmp/YinSu.log
 
 ## 1.3.0（语音速记）

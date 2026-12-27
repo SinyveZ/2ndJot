@@ -113,7 +113,7 @@ App-owned text switches immediately through **Settings → General → App langu
 
 手动验收：
 
-- 设置的两个页面、底部固定按钮、窄窗口与滚动；提示文字不截断、不压住控件。
+- 设置的通用、便签和提示词三个页面、底部固定按钮、窄窗口与滚动；提示文字不截断、不压住控件。
 - 中英文分别检查菜单、设置、保存／关闭提示与错误信息；切换后正文、自定义提示与偏好保持原样。系统对话框按 macOS 语言显示。
 - 浅色／深色背景的玻璃、圆角、边缘；无黑色矩形阴影。
 - 左上圆点拖动、图钉、便签缩放；输入法组合输入时回车先上屏。
@@ -122,9 +122,9 @@ App-owned text switches immediately through **Settings → General → App langu
 
 UI 自检仅验证部分窗口与布局状态，不能证明液态玻璃的实际观感或输入法语音已通过。
 
-## 私有仓库 CI
+## GitHub Actions
 
-目标为 `SinyveZ/2ndJot`，保持私有。工作流使用只读仓库权限，记录实际主机、SDK 与架构，检查双语资源，构建并验证签名、许可、提示词编辑规则与语言文件，再运行两组几何检查和中英文各一次假库 `--self-test`。它不运行完整 GUI 场景，不上传制品，也不发布 Release。
+[构建和双语检查](https://github.com/SinyveZ/2ndJot/actions/workflows/build.yml)使用只读仓库权限，记录实际主机、SDK 与架构，检查双语资源，构建并验证签名、许可、提示词编辑规则与语言文件，再运行两组几何检查和中英文各一次假库 `--self-test`。它不运行完整 GUI 场景，不上传制品，也不发布 Release。
 
 真实 Actions 运行链接、提交及结果只记在 [VERIFICATION.md](launch/VERIFICATION.md)。本地通过、工作流存在或 runner 配置正确都不能替代远端成功记录；CI 通过也不代表跨机首次下载安装或所有 macOS 版本通过。
 
