@@ -24,6 +24,8 @@
 "重做" = "Redo";
 "剪切" = "Cut";
 "复制" = "Copy";
+"复制全文" = "Copy All Text";
+"已复制全文" = "All text copied";
 "粘贴" = "Paste";
 "创建或勾选待办" = "Create or Toggle Task";
 "显示 Markdown 原文" = "Show Markdown Source";
@@ -58,7 +60,7 @@
 "已保存" = "Saved";
 "找不到刚保存的文件，正文仍保留在输入框。" = "The saved file could not be found. Your text is still in quick capture.";
 "没有找到 Obsidian，文件已保存，正文仍保留。" = "Obsidian could not be found. The file is saved and your text is still here.";
-"文件已保存，但未能打开。回车重试，原文仍在。" = "Saved, but could not open. Press Return to retry; your text is still here.";
+"文件已保存，但未能打开。回车重试，原文仍在。" = "Saved. Press Return to retry opening the file.";
 "文件已保存，但未能打开。Shift+回车重试，原文仍在。" = "Saved. Press Shift+Return to retry opening the file.";
 "笔记已保存，但 Obsidian 未能打开" = "Note saved, but Obsidian could not open";
 "%@\n\n文件：%@\n\n原文已保留。回到输入框按%@可重试打开，不会重复保存。" = "%@\n\nFile: %@\n\nYour text is still in quick capture. Press %@ there to try opening the file again without saving a duplicate.";

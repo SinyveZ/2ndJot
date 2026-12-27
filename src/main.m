@@ -524,11 +524,14 @@ static NSButton *YSImageButton(NSImage *image, NSString *tooltip, id target, SEL
     return button;
 }
 
-static NSButton *YSSymbolButton(NSString *symbolName, NSString *tooltip, id target, SEL action) {
+static NSImage *YSSymbolImage(NSString *symbolName, NSString *description) {
     NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightMedium];
-    NSImage *image = [[NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:tooltip]
+    return [[NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description]
         imageWithSymbolConfiguration:configuration];
-    return YSImageButton(image, tooltip, target, action);
+}
+
+static NSButton *YSSymbolButton(NSString *symbolName, NSString *tooltip, id target, SEL action) {
+    return YSImageButton(YSSymbolImage(symbolName, tooltip), tooltip, target, action);
 }
 
 static NSSegmentedControl *YSSegmentedControl(NSArray<NSString *> *labels,
@@ -1034,6 +1037,7 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, strong) NSView *contentView;
 @property (nonatomic, strong) NSTextField *statusLabel;
 @property (nonatomic, strong) NSButton *levelButton;
+@property (nonatomic, strong) NSButton *fullTextCopyButton;
 @property (nonatomic, assign) BOOL floating;
 @property (nonatomic, assign) BOOL raisedForEntry;
 @property (nonatomic, assign) BOOL suppressCallbacks;
@@ -1076,6 +1080,8 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, strong) NSButton *pinButton;
 @property (nonatomic, strong) YSDragHandle *editorDragHandle;
 @property (nonatomic, strong) NSButton *saveButton;
+@property (nonatomic, strong) NSButton *fullTextCopyButton;
+@property (nonatomic, strong) NSPasteboard *isolatedPasteboard;
 @property (nonatomic, strong) NSView *glassEffectView;
 @property (nonatomic, strong) NSLayoutConstraint *hintTopConstraint;
 @property (nonatomic, strong) NSLayoutConstraint *hintBottomConstraint;
@@ -1174,12 +1180,13 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     return [arguments containsObject:@"--markdown-check"] || [arguments containsObject:@"--markdown-restore-check"] ||
         [arguments containsObject:@"--markdown-editing-check"] || [arguments containsObject:@"--return-mode-check"] ||
-        [arguments containsObject:@"--shortcuts-check"];
+        [arguments containsObject:@"--shortcuts-check"] || [arguments containsObject:@"--copy-button-check"];
 }
 
 @implementation YSAppDelegate
 
 #import "YSMarkdownChecks.h"
+#import "YSCopyButtonChecks.h"
 #import "YSReturnChecks.h"
 #import "YSHotkeyChecks.h"
 
@@ -1232,6 +1239,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     NSArray *arguments = NSProcessInfo.processInfo.arguments;
     if (YSIsolatedEditorCheckRequested(arguments)) {
         if ([arguments containsObject:@"--markdown-check"]) [self runMarkdownCheck];
+        else if ([arguments containsObject:@"--copy-button-check"]) [self runCopyButtonCheck];
         else if ([arguments containsObject:@"--shortcuts-check"]) [self runShortcutsCheck];
         else if ([arguments containsObject:@"--markdown-editing-check"] || [arguments containsObject:@"--return-mode-check"]) {
             [self showEditor];
@@ -1698,6 +1706,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
                 [[self.settingsPageControl labelForSegment:0] isEqualToString:english ? @"General" : @"通用"] &&
                 [self.statusMenu itemWithTitle:english ? @"Quit" : @"退出"] != nil &&
                 [note.levelButton.accessibilityLabel isEqualToString:YSL(@"切换置顶／置底")] &&
+                [self.fullTextCopyButton.accessibilityLabel isEqualToString:YSL(@"复制全文")] &&
+                [note.fullTextCopyButton.accessibilityLabel isEqualToString:YSL(@"复制全文")] &&
+                [self.fullTextCopyButton.toolTip isEqualToString:YSL(@"复制全文")] &&
+                [note.fullTextCopyButton.toolTip isEqualToString:YSL(@"复制全文")] &&
                 [self.settingsLanguagePopup.selectedItem.representedObject isEqual:language];
             content = content && self.panel == editor && note.panel == sticky && self.statusItem == statusItem &&
                 [self.textView.string isEqualToString:body] && [note.textView.string isEqualToString:body] &&
@@ -2132,6 +2144,8 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.statusLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     self.statusLabel.maximumNumberOfLines = 1;
+    [self.statusLabel setContentCompressionResistancePriority:NSLayoutPriorityDefaultLow
+                                             forOrientation:NSLayoutConstraintOrientationHorizontal];
 
     NSScrollView *scrollView = [NSScrollView new];
     self.textScrollView = scrollView;
@@ -2163,6 +2177,9 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     self.saveButton.translatesAutoresizingMaskIntoConstraints = NO;
     [self.saveButton setAccessibilityIdentifier:@"save-editor"];
     [contentView addSubview:self.saveButton];
+    self.fullTextCopyButton = [self makeFullTextCopyButton:@"copy-editor"];
+    self.fullTextCopyButton.translatesAutoresizingMaskIntoConstraints = NO;
+    [contentView addSubview:self.fullTextCopyButton];
     [NSLayoutConstraint activateConstraints:@[
         [handle.widthAnchor constraintEqualToConstant:DragHandleDiameter],
         [handle.heightAnchor constraintEqualToConstant:DragHandleDiameter],
@@ -2176,7 +2193,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
         constraintEqualToAnchor:contentView.leadingAnchor
                        constant:DragHandleInset + DragHandleDiameter + 12];
     self.hintTrailingFullConstraint = [self.statusLabel.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor constant:-20];
-    self.hintTrailingBeforeActionsConstraint = [self.statusLabel.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor constant:-90];
+    self.hintTrailingBeforeActionsConstraint = [self.statusLabel.trailingAnchor constraintEqualToAnchor:self.fullTextCopyButton.leadingAnchor constant:-12];
     self.scrollBottomToVisualConstraint = [scrollView.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor constant:-12];
     self.scrollBottomToHintConstraint = [scrollView.bottomAnchor constraintEqualToAnchor:self.statusLabel.topAnchor constant:-4];
     [NSLayoutConstraint activateConstraints:@[
@@ -2191,6 +2208,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
         [self.saveButton.heightAnchor constraintEqualToConstant:30],
         [self.saveButton.trailingAnchor constraintEqualToAnchor:self.pinButton.leadingAnchor constant:-6],
         [self.saveButton.centerYAnchor constraintEqualToAnchor:self.pinButton.centerYAnchor],
+        [self.fullTextCopyButton.widthAnchor constraintEqualToAnchor:self.saveButton.widthAnchor],
+        [self.fullTextCopyButton.heightAnchor constraintEqualToAnchor:self.saveButton.heightAnchor],
+        [self.fullTextCopyButton.trailingAnchor constraintEqualToAnchor:self.saveButton.leadingAnchor constant:-6],
+        [self.fullTextCopyButton.centerYAnchor constraintEqualToAnchor:self.saveButton.centerYAnchor],
     ]];
     YSRoundedPanelView *roundedRoot = [[YSRoundedPanelView alloc] initWithFrame:surfaceView.bounds];
     roundedRoot.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -2387,6 +2408,48 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     }];
 }
 
+- (NSButton *)makeFullTextCopyButton:(NSString *)identifier {
+    NSButton *button = YSSymbolButton(@"doc.on.doc", YSL(@"复制全文"), self, @selector(copyFullText:));
+    button.refusesFirstResponder = YES;
+    [button setAccessibilityIdentifier:identifier];
+    return button;
+}
+
+- (void)restoreCopyButton:(NSButton *)button {
+    button.toolTip = YSL(@"复制全文");
+    [button setAccessibilityLabel:button.toolTip];
+    button.image = YSSymbolImage(@"doc.on.doc", button.toolTip);
+}
+
+- (BOOL)writeTextToClipboard:(NSString *)text {
+    NSPasteboard *board = NSProcessInfo.processInfo.environment[@"VOICE_NOTE_NO_CLIPBOARD"]
+        ? self.isolatedPasteboard : NSPasteboard.generalPasteboard;
+    if (!board || !text.length) return NO;
+    [board clearContents];
+    return [board setString:text forType:NSPasteboardTypeString];
+}
+
+- (void)copyFullText:(NSButton *)sender {
+    // A click can come from a sticky while another editor is still key.
+    NSTextView *editor = sender == self.fullTextCopyButton ? self.textView : nil;
+    if (!editor) {
+        for (YSStickyNote *note in self.stickyNotes) {
+            if (sender == note.fullTextCopyButton) { editor = note.textView; break; }
+        }
+    }
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(restoreCopyButton:) object:sender];
+    if (![self writeTextToClipboard:[editor.string copy]]) {
+        [self restoreCopyButton:sender];
+        if (editor.string.length) NSBeep();
+        return;
+    }
+    NSString *message = YSL(@"已复制全文");
+    sender.image = YSSymbolImage(@"checkmark", message);
+    NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
+        @{NSAccessibilityAnnouncementKey:message, NSAccessibilityPriorityKey:@(NSAccessibilityPriorityMedium)});
+    [self performSelector:@selector(restoreCopyButton:) withObject:sender afterDelay:1.0];
+}
+
 - (void)commitEditor {
     NSString *text = [self.textView.string copy];
     if (self.pendingOpenNoteURL && [text isEqualToString:self.pendingOpenText]) {
@@ -2412,11 +2475,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     [YSPreferences() setObject:noteURL.path forKey:@"lastNotePath"];
 
     NSDictionary *environment = [[NSProcessInfo processInfo] environment];
-    if (self.autoCopy && !environment[@"VOICE_NOTE_NO_CLIPBOARD"]) {
-        NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
-        [pasteboard clearContents];
-        [pasteboard setString:text forType:NSPasteboardTypeString];
-    }
+    if (self.autoCopy) [self writeTextToClipboard:text];
 
     if (self.autoOpen && vaultURL && !environment[@"VOICE_NOTE_NO_OPEN"]) {
         self.pendingOpenText = text;
@@ -2598,6 +2657,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     note.levelButton.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
     [note.levelButton setAccessibilityIdentifier:@"sticky-level"];
     [content addSubview:note.levelButton];
+    note.fullTextCopyButton = [self makeFullTextCopyButton:@"sticky-copy"];
+    note.fullTextCopyButton.frame = NSOffsetRect(note.levelButton.frame, -36, 0);
+    note.fullTextCopyButton.autoresizingMask = note.levelButton.autoresizingMask;
+    [content addSubview:note.fullTextCopyButton];
     NSButton *close = YSSymbolButton(@"xmark", YSL(@"关闭便签"), self, @selector(closeSticky:));
     close.frame = NSMakeRect(NSWidth(frame) - 42, NSHeight(frame) - 41, 30, 30);
     close.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
@@ -3104,8 +3167,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     self.editorDragHandle.toolTip = YSL(@"拖动左上圆点移动窗口");
     self.pinButton.toolTip = YSL(@"钉为桌面便签（保留文本并独立保存）");
     [self.pinButton setAccessibilityLabel:self.pinButton.toolTip];
+    [self restoreCopyButton:self.fullTextCopyButton];
     [self refreshReturnHints];
     for (YSStickyNote *note in self.stickyNotes) {
+        [self restoreCopyButton:note.fullTextCopyButton];
         note.panel.title = YSL(@"双轨记便签");
         note.dragHandle.sticky = YES;
         note.dragHandle.toolTip = YSL(@"拖动左上圆点移动便签");

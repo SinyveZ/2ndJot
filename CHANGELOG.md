@@ -1,5 +1,10 @@
 # Changelog · 更新日志
 
+## 1.8.1（本地构建，build 22，2026-12-28）
+
+- 快捷输入框和每张桌面便签右上角新增「复制全文」。点击可复制整篇 Markdown 原文，保留选区、缩进和换行。空框不会清空剪贴板。
+- Click **Copy All Text** in Quick Capture or any sticky note to copy the entire Markdown source, including indentation and line breaks. Your selection stays in place. An empty editor leaves the clipboard untouched.
+
 ## 1.8.0（本地构建，build 21，2026-12-26）
 
 - 快捷输入框可互换回车和 Shift+回车的保存、换行操作。默认沿用回车保存。续写清单、默认提示和重试提示随设置变化。

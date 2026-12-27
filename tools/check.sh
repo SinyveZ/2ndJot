@@ -34,6 +34,7 @@ checks = [
     (['--pin-check'], ['pinGeometry=1 pinDragTarget=1 pinMotionRespected=1 pinAnimationSettled=1 pinMotionSample=1 pinContentPreserved=1 pinTransitionAnchor=1 centralPinAbsent=1']),
     (['--pin-check', '--reduce-pin-motion'], ['pinGeometry=1 pinDragTarget=1 pinMotionRespected=1 pinAnimationSettled=1 pinMotionSample=1 pinContentPreserved=1 pinTransitionAnchor=1 centralPinAbsent=1']),
     (['--save-button-check'], ['saveButtonWrites=1 pinDoesNotWriteMarkdown=1 stickyCloseAsks=1 stickyCloseSaves=1 saveButtonRetryNoDuplicate=1']),
+    (['--copy-button-check'], ['quickCopyAll=1 stickyCopyAll=1 copyEmptySafe=1 copyLayout=1 copyFeedback=1']),
     (['--markdown-check'], ['quickTaskClick=1 taskUndo=1 taskRedo=1 taskPin=1 stickyTaskClick=1 stickyMarkdownCopy=1',
                             'taskCreated=1 taskContinued=1 taskExited=1 quickMarkdownSave=1',
                             'taskEditAfterFailure=1 taskStickyAutosave=1 taskDraftAutosave=1']),
@@ -71,7 +72,7 @@ for language in ("zh-Hans", "en"):
                         'YIN_SU_EDITOR_DRAFT', 'VOICE_NOTE_NO_OPEN', 'VOICE_NOTE_NO_CLIPBOARD'):
                 environment.pop(key, None)
         markdown = flags[0] in {'--markdown-check', '--markdown-restore-check'}
-        if markdown or flags[0] in {'--markdown-editing-check', '--return-mode-check', '--shortcuts-check', '--glass-check', '--pin-check', '--save-button-check', '--brand-check', '--corner-check', '--resize-check', '--localization-check', '--draft-failure-check'}:
+        if markdown or flags[0] in {'--markdown-editing-check', '--return-mode-check', '--shortcuts-check', '--glass-check', '--pin-check', '--save-button-check', '--copy-button-check', '--brand-check', '--corner-check', '--resize-check', '--localization-check', '--draft-failure-check'}:
             case_dir = language_folder / 'markdown' if markdown else Path(tempfile.mkdtemp(prefix='case-', dir=language_folder))
             (case_dir / 'Vault' / '.obsidian').mkdir(parents=True, exist_ok=markdown)
             environment.update(VOICE_NOTE_FOLDER_PATH=str(case_dir / 'Vault' / 'Notes'),

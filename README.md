@@ -29,6 +29,8 @@
 | 存进笔记库 | 按回车或点击软盘，保存为独立的 `.md` 文件；可在保存后自动打开 Obsidian。             |
 | 留在桌面上 | 点击图钉，变成便签；内容、位置、层级和尺寸自动保留。关闭时亦可选择是否另存为 Markdown。便签可存在多个。 |
 
+从 1.8.1 源码版起，点快捷输入框或便签右上角的**复制全文**按钮（两张叠放的纸），即可复制当前窗口的 Markdown 原文。按钮短暂变成对勾。只想复制选中的文字时，按 **⌘C**。
+
 便签里回车换行，**⌘↩** 另存为 Markdown。拖动左上圆点移动窗口，拖动右下角调整便签大小。输入框和便签的玻璃外观可分别设置。
 
 你可以沿用当前输入法，包括它提供的语音输入，让空中飞行的新灵感更快落在纸面上。
@@ -118,6 +120,8 @@ By default, press **Control + Shift + Space** to open Quick Capture. You can cha
 | --- | --- |
 | Your note library | Press Return or click the floppy disk icon to save a separate `.md` file. You can have 2ndJot open it in Obsidian after saving. |
 | Your desktop | Click the pin to make a sticky note. Its text, position, window level, and size are kept automatically. When you close a note, you can choose whether to save a Markdown copy. You can keep **multiple desktop sticky notes at the same time**. |
+
+In source builds from 1.8.1, click **Copy All Text** (two overlapping pages) in the upper right of Quick Capture or any sticky note. A checkmark briefly confirms that the entire Markdown source was copied. Use **Command + C** to copy just the selection.
 
 In a sticky note, press Return for a new line or **Command + Return** to save a Markdown copy. Drag the circle at the upper left to move the window, or drag the lower right corner to resize a sticky note. Quick Capture and sticky notes have separate glass settings.
 
