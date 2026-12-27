@@ -1025,6 +1025,20 @@ static BOOL YSReducePinMotion(void) {
 }
 @end
 
+// Use the entire display, including the Dock strip, for placements the user chose.
+// Only recover a window when the sole drag handle is completely out of reach.
+static NSRect YSRestoredStickyFrame(NSRect frame, NSArray<NSValue *> *displays, NSRect fallback) {
+    NSRect handle = NSMakeRect(NSMinX(frame) + DragHandleInset, NSMaxY(frame) - DragHandleInset - DragHandleDiameter,
+                               DragHandleDiameter, DragHandleDiameter);
+    for (NSValue *display in displays) {
+        if (NSIntersectsRect(display.rectValue, handle)) return frame;
+    }
+    if (NSIsEmptyRect(fallback)) return frame;
+    CGFloat width = MIN(NSWidth(frame), NSWidth(fallback)), height = MIN(NSHeight(frame), NSHeight(fallback));
+    return NSMakeRect(MAX(NSMinX(fallback), MIN(NSMinX(frame), NSMaxX(fallback) - width)),
+                      MAX(NSMinY(fallback), MIN(NSMaxY(frame) - height, NSMaxY(fallback) - height)), width, height);
+}
+
 @interface YSStickyNote : NSObject
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, strong) YSEditorPanel *panel;
@@ -1041,7 +1055,8 @@ static BOOL YSReducePinMotion(void) {
 @property (nonatomic, assign) BOOL floating;
 @property (nonatomic, assign) BOOL raisedForEntry;
 @property (nonatomic, assign) BOOL suppressCallbacks;
-@property (nonatomic, copy) NSString *restoredTopLeft;
+@property (nonatomic) NSRect preferredFrame;
+@property (nonatomic) NSRect recoveryFrame;
 - (NSDictionary *)dictionaryRepresentation;
 @end
 
@@ -1058,6 +1073,11 @@ static BOOL YSReducePinMotion(void) {
 @implementation YSStickyNote
 - (NSDictionary *)dictionaryRepresentation {
     NSRect frame = self.panel.frame;
+    // Editing text on a temporary display must not erase the original placement.
+    if (!NSIsEmptyRect(self.recoveryFrame)) {
+        if (NSEqualRects(frame, self.recoveryFrame)) frame = self.preferredFrame;
+        else self.recoveryFrame = NSZeroRect;
+    }
     return @{
         @"id": self.identifier,
         @"text": self.textView.string ?: @"",
@@ -1180,7 +1200,8 @@ static OSStatus YSHotKeyHandler(EventHandlerCallRef nextHandler, EventRef event,
 static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     return [arguments containsObject:@"--markdown-check"] || [arguments containsObject:@"--markdown-restore-check"] ||
         [arguments containsObject:@"--markdown-editing-check"] || [arguments containsObject:@"--return-mode-check"] ||
-        [arguments containsObject:@"--shortcuts-check"] || [arguments containsObject:@"--copy-button-check"];
+        [arguments containsObject:@"--shortcuts-check"] || [arguments containsObject:@"--copy-button-check"] ||
+        [arguments containsObject:@"--sticky-placement-check"];
 }
 
 @implementation YSAppDelegate
@@ -1240,6 +1261,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     if (YSIsolatedEditorCheckRequested(arguments)) {
         if ([arguments containsObject:@"--markdown-check"]) [self runMarkdownCheck];
         else if ([arguments containsObject:@"--copy-button-check"]) [self runCopyButtonCheck];
+        else if ([arguments containsObject:@"--sticky-placement-check"]) [self runStickyPlacementCheck];
         else if ([arguments containsObject:@"--shortcuts-check"]) [self runShortcutsCheck];
         else if ([arguments containsObject:@"--markdown-editing-check"] || [arguments containsObject:@"--return-mode-check"]) {
             [self showEditor];
@@ -2711,10 +2733,38 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     self.settingsStickyCountLabel.stringValue = [NSString stringWithFormat:YSL(@"当前有 %lu 张便签；文本、位置和尺寸会自动保存。"), (unsigned long)self.stickyNotes.count];
 }
 
+- (void)runStickyPlacementCheck {
+    NSRect display = NSScreen.screens.firstObject.frame;
+    NSRect edge = NSMakeRect(NSMaxX(display)-298, NSMinY(display)+1, 297, 276);
+    NSRect corner = NSMakeRect(NSMinX(display), NSMinY(display), 280, 180);
+    NSRect missing = NSMakeRect(-99999, 100, 300, 240);
+    BOOL restored = self.stickyNotes.count == 3;
+    if (!self.stickyNotes.count) {
+        [self createStickyWithText:@"edge" frame:edge floating:NO];
+        [self createStickyWithText:@"corner" frame:corner floating:YES];
+        [self createStickyWithText:@"missing" frame:missing floating:NO];
+    }
+    BOOL matches = self.stickyNotes.count == 3 && NSEqualRects(self.stickyNotes[0].panel.frame, edge) &&
+        NSEqualRects(self.stickyNotes[1].panel.frame, corner);
+    NSRect other = NSMakeRect(-1920, 0, 1920, 1080), left = NSMakeRect(-450, 0, 480, 300);
+    BOOL multi = NSEqualRects(YSRestoredStickyFrame(left, @[[NSValue valueWithRect:display],
+        [NSValue valueWithRect:other]], display), left);
+    YSStickyNote *last = self.stickyNotes.lastObject;
+    BOOL recovered = !restored || (NSContainsRect(NSScreen.mainScreen.visibleFrame, last.panel.frame) &&
+        [last.dictionaryRepresentation[@"x"] doubleValue] == NSMinX(missing));
+    printf("stickyPlacementRestored=%d stickyEdges=%d stickySecondary=%d stickyRecovery=%d\n",
+        restored, matches, multi, recovered);
+    fflush(stdout);
+    [NSApp terminate:nil];
+}
+
 - (void)restoreStickyNotes {
     NSDictionary *store = ReadStickyStore();
     NSArray *records = [store[@"notes"] isKindOfClass:[NSArray class]] ? store[@"notes"] : nil;
     if (!records) return;
+    NSMutableArray<NSValue *> *displays = [NSMutableArray array];
+    for (NSScreen *screen in NSScreen.screens) [displays addObject:[NSValue valueWithRect:screen.frame]];
+    NSRect fallback = NSScreen.mainScreen.visibleFrame;
     for (NSDictionary *record in records) {
         if (![record isKindOfClass:[NSDictionary class]] || ![record[@"id"] isKindOfClass:[NSString class]] ||
             ![record[@"text"] isKindOfClass:[NSString class]]) continue;
@@ -2722,34 +2772,19 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
                                   MAX(StickyMinimumWidth, [record[@"width"] doubleValue]),
                                   MAX(StickyMinimumHeight, [record[@"height"] doubleValue]));
         if (!isfinite(frame.origin.x) || !isfinite(frame.origin.y) || !isfinite(frame.size.width) || !isfinite(frame.size.height)) continue;
-        YSStickyNote *note = [self createStickyWithText:record[@"text"] frame:frame floating:[record[@"floating"] boolValue]];
-        note.identifier = record[@"id"];
-        note.restoredTopLeft = NSStringFromPoint(NSMakePoint(NSMinX(frame), NSMaxY(frame)));
-        [note.panel orderFront:nil];
-    }
-    [self constrainRestoredStickies];
-    [self saveStickyNotes];
-}
-
-- (void)constrainRestoredStickies {
-    for (YSStickyNote *note in self.stickyNotes) {
-        if (!note.restoredTopLeft) continue;
-        NSPoint topLeft = NSPointFromString(note.restoredTopLeft);
-        NSScreen *screen = nil;
-        for (NSScreen *candidate in NSScreen.screens) {
-            if (NSPointInRect(topLeft, candidate.visibleFrame)) { screen = candidate; break; }
-        }
-        if (!screen) screen = NSScreen.mainScreen;
-        NSRect visible = screen.visibleFrame;
-        NSSize size = NSMakeSize(MIN(note.panel.frame.size.width, NSWidth(visible) - 24),
-                                 MIN(note.panel.frame.size.height, NSHeight(visible) - 24));
-        NSPoint origin = NSMakePoint(MAX(NSMinX(visible) + 12, MIN(topLeft.x, NSMaxX(visible) - size.width - 12)),
-                                     MAX(NSMinY(visible) + 12, MIN(topLeft.y - size.height, NSMaxY(visible) - size.height - 12)));
+        NSRect target = YSRestoredStickyFrame(frame, displays, fallback);
+        YSStickyNote *note = [self createStickyWithText:record[@"text"] frame:target floating:[record[@"floating"] boolValue]];
         note.suppressCallbacks = YES;
-        [note.panel setFrame:NSMakeRect(origin.x, origin.y, size.width, size.height) display:NO];
+        note.identifier = record[@"id"];
+        [note.panel orderFront:nil];
+        if (!NSEqualRects(note.panel.frame, target)) [note.panel setFrame:target display:YES];
+        if (!NSEqualRects(frame, target)) {
+            note.preferredFrame = frame;
+            note.recoveryFrame = note.panel.frame;
+        }
         note.suppressCallbacks = NO;
-        note.restoredTopLeft = nil;
     }
+    [self refreshStickyCount];
 }
 
 - (void)pinEditor:(id)sender {

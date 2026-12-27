@@ -31,6 +31,8 @@ checks = [
     (['--confirm-check'], ['confirmationShown=1 panelStillVisible=1']),
     (['--sticky-check'], ['stickies=2 stored=2 valid=1', 'stickyReturnIsNewline=1', 'manualResizeKept=1', 'dragHandleTop=44 shrunkDragHandleTop=44', 'remaining=1', 'selectedPage=1']),
     (['--sticky-restore-check'], ['restored=1 text=1', 'size=360x260', 'rootRadius=18', 'restoredPin=1 restoredPinStatic=1', 'restoredG3Mask=1']),
+    (['--sticky-placement-check'], ['stickyPlacementRestored=0 stickyEdges=1 stickySecondary=1 stickyRecovery=1']),
+    (['--sticky-placement-check'], ['stickyPlacementRestored=1 stickyEdges=1 stickySecondary=1 stickyRecovery=1']),
     (['--pin-check'], ['pinGeometry=1 pinDragTarget=1 pinMotionRespected=1 pinAnimationSettled=1 pinMotionSample=1 pinContentPreserved=1 pinTransitionAnchor=1 centralPinAbsent=1']),
     (['--pin-check', '--reduce-pin-motion'], ['pinGeometry=1 pinDragTarget=1 pinMotionRespected=1 pinAnimationSettled=1 pinMotionSample=1 pinContentPreserved=1 pinTransitionAnchor=1 centralPinAbsent=1']),
     (['--save-button-check'], ['saveButtonWrites=1 pinDoesNotWriteMarkdown=1 stickyCloseAsks=1 stickyCloseSaves=1 saveButtonRetryNoDuplicate=1']),
@@ -72,6 +74,8 @@ for language in ("zh-Hans", "en"):
                         'YIN_SU_EDITOR_DRAFT', 'VOICE_NOTE_NO_OPEN', 'VOICE_NOTE_NO_CLIPBOARD'):
                 environment.pop(key, None)
         markdown = flags[0] in {'--markdown-check', '--markdown-restore-check'}
+        if flags[0] == '--sticky-placement-check':
+            environment['YIN_SU_STICKY_STORE'] = str(language_folder / 'placement.plist')
         if markdown or flags[0] in {'--markdown-editing-check', '--return-mode-check', '--shortcuts-check', '--glass-check', '--pin-check', '--save-button-check', '--copy-button-check', '--brand-check', '--corner-check', '--resize-check', '--localization-check', '--draft-failure-check'}:
             case_dir = language_folder / 'markdown' if markdown else Path(tempfile.mkdtemp(prefix='case-', dir=language_folder))
             (case_dir / 'Vault' / '.obsidian').mkdir(parents=True, exist_ok=markdown)
