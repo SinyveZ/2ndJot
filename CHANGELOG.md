@@ -1,5 +1,11 @@
 # Changelog · 更新日志
 
+## 1.9.1（本地构建，build 24，2026-12-28）
+
+- 星星能从口述中提炼目标和准确术语，按需补充与原意直接相关的核对方法。保留未决选择和授权范围。短请求可原样返回。见[对照样例与一手来源](docs/PROMPT_OPTIMIZATION.md)。
+- 重新调整快捷输入框与便签右上四个图标的大小和笔画粗细，保留按钮顺序、间距和点击位置。
+- Prompt editing now clarifies the intended outcome and suggests a relevant way to check it when the draft supports one. Short requests can stay as written. Both editors have more evenly weighted icons in the same positions.
+
 ## 1.9.0（本地构建，build 23，2026-12-28）
 
 - 贴近 Dock 和屏幕边缘的便签重启后保留原坐标。原显示器断开时暂时找回拖动点，未移动或缩放的便签保留原位置。

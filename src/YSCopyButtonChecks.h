@@ -1,4 +1,18 @@
 // Imported inside YSAppDelegate. Exercise the controls without using the system clipboard.
+- (BOOL)checkHeaderButtons:(NSView *)content identifiers:(NSArray<NSString *> *)identifiers {
+    [content layoutSubtreeIfNeeded];
+    CGFloat top = content.isFlipped ? 26 : NSHeight(content.bounds) - 26;
+    for (NSUInteger i = 0; i < identifiers.count; i++) {
+        NSPoint center = NSMakePoint(NSWidth(content.bounds) - 27 - (identifiers.count - 1 - i) * 36, top);
+        NSButton *button = (NSButton *)[content hitTest:center];
+        // AppKit can extend the button frame beyond its 30-point Auto Layout alignment rect.
+        if (![button isKindOfClass:NSButton.class] || ![button.accessibilityIdentifier isEqual:identifiers[i]] ||
+            !button.image || !button.enabled || NSWidth(button.frame) < 30 || NSHeight(button.frame) < 30 ||
+            fabs(center.x - NSMidX(button.frame)) > 1 || fabs(center.y - NSMidY(button.frame)) > 1) return NO;
+    }
+    return YES;
+}
+
 - (void)runCopyButtonCheck {
     NSPasteboard *board = [NSPasteboard pasteboardWithUniqueName];
     self.isolatedPasteboard = board;
@@ -32,6 +46,12 @@
     YSStickyNote *second = [self createStickyWithText:@"" frame:NSMakeRect(120,120,350,240) floating:YES];
     [first.panel setContentSize:first.panel.minSize];
     [first.panel.contentView layoutSubtreeIfNeeded];
+    NSArray *stickyIDs = @[@"sticky-optimize", @"sticky-copy", @"sticky-level", @"sticky-close"];
+    BOOL headers = [self checkHeaderButtons:self.panelContentView
+        identifiers:@[@"optimize-editor", @"copy-editor", @"save-editor", @"pin-editor"]] &&
+        [self checkHeaderButtons:first.contentView identifiers:stickyIDs] &&
+        [self checkHeaderButtons:second.contentView identifiers:stickyIDs];
+    printf("headerButtons=%d\n", headers);
     NSRect button = first.fullTextCopyButton.frame;
     layout = layout && NSMinX(button) > NSMaxX(first.dragHandle.frame) && NSMaxX(button) < NSMinX(first.levelButton.frame) &&
         fabs(NSMidY(button) - NSMidY(first.levelButton.frame)) <= 1 &&

@@ -41,7 +41,7 @@ checks = [
                              'optimizerPreview=1 optimizerCopy=1 optimizerApply=1 optimizerUndo=1',
                              'optimizerSticky=1 optimizerStale=1 optimizerLayout=1',
                              'optimizerFailure=1 optimizerCancel=1 optimizerKeyRemoved=1']),
-    (['--copy-button-check'], ['quickCopyAll=1 stickyCopyAll=1 copyEmptySafe=1 copyLayout=1 copyFeedback=1']),
+    (['--copy-button-check'], ['headerButtons=1', 'quickCopyAll=1 stickyCopyAll=1 copyEmptySafe=1 copyLayout=1 copyFeedback=1']),
     (['--markdown-check'], ['quickTaskClick=1 taskUndo=1 taskRedo=1 taskPin=1 stickyTaskClick=1 stickyMarkdownCopy=1',
                             'taskCreated=1 taskContinued=1 taskExited=1 quickMarkdownSave=1',
                             'taskEditAfterFailure=1 taskStickyAutosave=1 taskDraftAutosave=1']),

@@ -130,10 +130,10 @@ UI 自检仅验证部分窗口与布局状态，不能证明液态玻璃的实�
 
 ## 发行
 
-`./release.sh` 在 `dist/` 生成 `2ndJot-1.9.0-arm64.zip`、`2ndJot-1.9.0-source.zip` 和 `2ndJot-1.9.0-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
+`./release.sh` 在 `dist/` 生成 `2ndJot-1.9.1-arm64.zip`、`2ndJot-1.9.1-source.zip` 和 `2ndJot-1.9.1-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
 
 测试和打包使用 Python 3。ZIP 由 `tools/zip-release.py` 写入 UTF-8 文件名标记并保留 Unix 可执行权限；构建时将 MIT 全文放入应用的 `Contents/Resources/LICENSE` 后再签名。
 
 源码 ZIP 解压后应能直接运行 `./build.sh`。`./tools/prepare-public.sh` 另外生成 `.launch-work/` 下的干净目录，不包含旧 Git 历史与 dist，也不会上传或建库。物理应用包名为 `2ndJot.app`，应用内中文为“双轨记”、英文为“2ndJot”；可执行文件仍为 `YinSu`，设置域仍为 `com.sinyve.YinSu`，便签目录仍为 `~/Library/Application Support/YinSu`。更名不迁移或重命名用户笔记。
 
-版本在 `src/Info.plist`，当前 1.9.0 / build 23。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。
+版本在 `src/Info.plist`，当前 1.9.1 / build 24。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。

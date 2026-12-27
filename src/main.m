@@ -525,7 +525,14 @@ static NSButton *YSImageButton(NSImage *image, NSString *tooltip, id target, SEL
 }
 
 static NSImage *YSSymbolImage(NSString *symbolName, NSString *description) {
-    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightMedium];
+    // Match the visual weight of the custom save icon without resizing the hit targets.
+    CGFloat size = 15;
+    NSFontWeight weight = NSFontWeightMedium;
+    if ([symbolName isEqual:@"doc.on.doc"]) size = 12;
+    else if ([symbolName isEqual:@"sparkles"]) weight = NSFontWeightSemibold;
+    else if ([symbolName isEqual:@"pin"]) { size = 14.5; weight = NSFontWeightSemibold; }
+    else if ([symbolName isEqual:@"xmark"] || [symbolName isEqual:@"checkmark"]) size = 16;
+    NSImageSymbolConfiguration *configuration = [NSImageSymbolConfiguration configurationWithPointSize:size weight:weight];
     return [[NSImage imageWithSystemSymbolName:symbolName accessibilityDescription:description]
         imageWithSymbolConfiguration:configuration];
 }
@@ -2686,11 +2693,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 - (void)applyStickyLevel:(YSStickyNote *)note {
     [note.levelButton setAccessibilityLabel:YSL(@"切换置顶／置底")];
     note.panel.level = (note.floating || note.raisedForEntry) ? NSFloatingWindowLevel : NSNormalWindowLevel - 1;
-    NSImageSymbolConfiguration *configuration =
-        [NSImageSymbolConfiguration configurationWithPointSize:14 weight:NSFontWeightMedium];
-    note.levelButton.image = [[NSImage imageWithSystemSymbolName:note.floating ? @"arrow.up.to.line" : @"arrow.down.to.line"
-                                                               accessibilityDescription:YSL(@"切换便签层级")]
-        imageWithSymbolConfiguration:configuration];
+    note.levelButton.image = YSSymbolImage(note.floating ? @"arrow.up.to.line" : @"arrow.down.to.line", YSL(@"切换便签层级"));
     note.levelButton.toolTip = note.floating ? YSL(@"当前置顶；点击放到普通窗口下方") : YSL(@"当前置底；点击置顶显示");
 }
 
