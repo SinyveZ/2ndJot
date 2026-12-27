@@ -680,13 +680,23 @@ static void RunSelfTest(void) {
     printf("uiLanguage=%s appName=%s\n%s\n%s\n", YSCurrentLanguage().UTF8String, YSL(@"双轨记").UTF8String, noteURL.path.UTF8String, openURL.absoluteString.UTF8String ?: "");
 }
 
+#import "YSOptimizerAPI.h"
+#import "YSOptimizerAPIChecks.h"
+#import "YSOptimizerKeys.h"
+#import "YSOptimizerSettings.h"
+
+@class YSOptimizerPanel;
 @interface YSEditorPanel : NSPanel
+@property (strong) YSOptimizerPanel *optimizer;
+@property (strong) NSButton *starButton;
 @end
 
 @implementation YSEditorPanel
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return YES; }
 @end
+
+#import "YSOptimizerPanel.h"
 
 // One outline owns the complete material, content clipping and edge highlight.
 // Keep inner glass/vibrancy rectangular so a second circular clip cannot cut the G3 curve.
@@ -1091,7 +1101,10 @@ static NSRect YSRestoredStickyFrame(NSRect frame, NSArray<NSValue *> *displays, 
 @interface YSAppDelegate : NSObject <NSApplicationDelegate, NSTextViewDelegate, NSTextFieldDelegate, NSWindowDelegate>
 @property (nonatomic, strong) NSStatusItem *statusItem;
 @property (nonatomic, strong) NSMenu *statusMenu;
-@property (nonatomic, strong) NSPanel *panel;
+@property (nonatomic, strong) YSEditorPanel *panel;
+@property (nonatomic, strong) YSOptimizerSettings *optimizerSettings;
+@property (nonatomic, strong) NSTextField *settingsFooter;
+@property (nonatomic, strong) NSButton *settingsDone;
 @property (nonatomic, strong) YSMarkdownTextView *textView;
 @property (nonatomic, strong) NSTextField *statusLabel;
 @property (nonatomic, strong) NSScrollView *textScrollView;
@@ -1201,13 +1214,14 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     return [arguments containsObject:@"--markdown-check"] || [arguments containsObject:@"--markdown-restore-check"] ||
         [arguments containsObject:@"--markdown-editing-check"] || [arguments containsObject:@"--return-mode-check"] ||
         [arguments containsObject:@"--shortcuts-check"] || [arguments containsObject:@"--copy-button-check"] ||
-        [arguments containsObject:@"--sticky-placement-check"];
+        [arguments containsObject:@"--sticky-placement-check"] || [arguments containsObject:@"--optimizer-check"];
 }
 
 @implementation YSAppDelegate
 
 #import "YSMarkdownChecks.h"
 #import "YSCopyButtonChecks.h"
+#import "YSOptimizerChecks.h"
 #import "YSReturnChecks.h"
 #import "YSHotkeyChecks.h"
 
@@ -1260,6 +1274,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     NSArray *arguments = NSProcessInfo.processInfo.arguments;
     if (YSIsolatedEditorCheckRequested(arguments)) {
         if ([arguments containsObject:@"--markdown-check"]) [self runMarkdownCheck];
+        else if ([arguments containsObject:@"--optimizer-check"]) [self runOptimizerCheck];
         else if ([arguments containsObject:@"--copy-button-check"]) [self runCopyButtonCheck];
         else if ([arguments containsObject:@"--sticky-placement-check"]) [self runStickyPlacementCheck];
         else if ([arguments containsObject:@"--shortcuts-check"]) [self runShortcutsCheck];
@@ -1527,6 +1542,11 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
         fflush(stdout);
         [NSApp terminate:nil];
     }
+    if (YSIsolated() && [arguments containsObject:@"--prompts-tab"]) {
+        [self openOptimizerSettingsForProvider:nil];
+        printf("settingsWindow=%ld\n", (long)self.settingsWindow.windowNumber);
+        fflush(stdout);
+    }
     if ([[[NSProcessInfo processInfo] arguments] containsObject:@"--stickies-tab"]) {
         self.settingsPageControl.selectedSegment = 1;
         [self settingsPageChanged:self.settingsPageControl];
@@ -1737,7 +1757,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
                 [self.textView.string isEqualToString:body] && [note.textView.string isEqualToString:body] &&
                 NSEqualRects(note.panel.frame,stickyFrame) && [self.settingsHintField.stringValue isEqualToString:self.hintText];
             [self.settingsWindow setContentSize:NSMakeSize(560,480)];
-            for (NSInteger page=0; page<2; page++) {
+            for (NSInteger page=0; page<self.settingsTabView.numberOfTabViewItems; page++) {
                 self.settingsPageControl.selectedSegment = page;
                 [self settingsPageChanged:nil];
                 [self.settingsWindow.contentView layoutSubtreeIfNeeded];
@@ -2202,6 +2222,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     self.fullTextCopyButton = [self makeFullTextCopyButton:@"copy-editor"];
     self.fullTextCopyButton.translatesAutoresizingMaskIntoConstraints = NO;
     [contentView addSubview:self.fullTextCopyButton];
+    NSButton *star = [self makeOptimizerButton:@"optimize-editor"];
+    self.panel.starButton = star;
+    star.translatesAutoresizingMaskIntoConstraints = NO;
+    [contentView addSubview:star];
     [NSLayoutConstraint activateConstraints:@[
         [handle.widthAnchor constraintEqualToConstant:DragHandleDiameter],
         [handle.heightAnchor constraintEqualToConstant:DragHandleDiameter],
@@ -2215,7 +2239,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
         constraintEqualToAnchor:contentView.leadingAnchor
                        constant:DragHandleInset + DragHandleDiameter + 12];
     self.hintTrailingFullConstraint = [self.statusLabel.trailingAnchor constraintEqualToAnchor:contentView.trailingAnchor constant:-20];
-    self.hintTrailingBeforeActionsConstraint = [self.statusLabel.trailingAnchor constraintEqualToAnchor:self.fullTextCopyButton.leadingAnchor constant:-12];
+    self.hintTrailingBeforeActionsConstraint = [self.statusLabel.trailingAnchor constraintEqualToAnchor:star.leadingAnchor constant:-10];
     self.scrollBottomToVisualConstraint = [scrollView.bottomAnchor constraintEqualToAnchor:contentView.bottomAnchor constant:-12];
     self.scrollBottomToHintConstraint = [scrollView.bottomAnchor constraintEqualToAnchor:self.statusLabel.topAnchor constant:-4];
     [NSLayoutConstraint activateConstraints:@[
@@ -2234,6 +2258,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
         [self.fullTextCopyButton.heightAnchor constraintEqualToAnchor:self.saveButton.heightAnchor],
         [self.fullTextCopyButton.trailingAnchor constraintEqualToAnchor:self.saveButton.leadingAnchor constant:-6],
         [self.fullTextCopyButton.centerYAnchor constraintEqualToAnchor:self.saveButton.centerYAnchor],
+        [star.widthAnchor constraintEqualToAnchor:self.saveButton.widthAnchor],
+        [star.heightAnchor constraintEqualToAnchor:self.saveButton.heightAnchor],
+        [star.trailingAnchor constraintEqualToAnchor:self.fullTextCopyButton.leadingAnchor constant:-6],
+        [star.centerYAnchor constraintEqualToAnchor:self.saveButton.centerYAnchor],
     ]];
     YSRoundedPanelView *roundedRoot = [[YSRoundedPanelView alloc] initWithFrame:surfaceView.bounds];
     roundedRoot.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
@@ -2353,6 +2381,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)clearEditorAndDraft {
+    [self.panel.optimizer close];
     [self clearPendingOpen];
     [self.draftSaveTimer invalidate];
     self.textView.string = @"";
@@ -2428,6 +2457,71 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
             [weakSelf.panel makeFirstResponder:weakSelf.textView];
         }
     }];
+}
+
+- (void)updateStarButton:(NSButton *)button {
+    NSDictionary *provider = YSActiveProvider();
+    button.toolTip = provider ? [NSString stringWithFormat:YSL(@"用 %@ 优化当前窗口的提示词"), YSProviderName(provider)]
+                              : YSL(@"设置提示词优化…");
+    [button setAccessibilityLabel:button.toolTip];
+}
+
+- (void)refreshStarButtons {
+    [self updateStarButton:self.panel.starButton];
+    for (YSStickyNote *note in self.stickyNotes) [self updateStarButton:note.panel.starButton];
+}
+
+- (NSButton *)makeOptimizerButton:(NSString *)identifier {
+    NSButton *star = YSSymbolButton(@"sparkles", YSL(@"优化提示词"), self, @selector(optimizePrompt:));
+    star.refusesFirstResponder = YES;
+    [star setAccessibilityIdentifier:identifier];
+    [self updateStarButton:star];
+    return star;
+}
+
+- (void)openOptimizerSettingsForProvider:(NSString *)identifier {
+    [self openSettings:nil];
+    if (!self.settingsDone.enabled || self.settingsWindow.attachedSheet) return;
+    NSString *current = identifier ?: YSActiveProvider()[@"id"];
+    if (current && ![self.optimizerSettings.providers.selectedItem.representedObject isEqual:current]) {
+        for (NSMenuItem *item in self.optimizerSettings.providers.itemArray) {
+            if ([item.representedObject isEqual:current]) { [self.optimizerSettings.providers selectItem:item]; break; }
+        }
+        [self.optimizerSettings providerChanged:nil];
+    }
+    self.settingsPageControl.selectedSegment = 2;
+    [self settingsPageChanged:nil];
+    self.settingsWindow.level = NSFloatingWindowLevel;
+    [self.settingsWindow makeKeyAndOrderFront:nil];
+    [self.settingsWindow makeFirstResponder:self.optimizerSettings.providers];
+}
+
+- (void)optimizePrompt:(NSButton *)sender {
+    YSEditorPanel *owner = (YSEditorPanel *)sender.window;
+    if (owner.optimizer) { [owner.optimizer makeKeyAndOrderFront:nil]; return; }
+    NSDictionary *provider = YSActiveProvider();
+    if (!provider) { [self openOptimizerSettingsForProvider:nil]; return; }
+    YSMarkdownTextView *editor = owner == self.panel ? self.textView : nil;
+    for (YSStickyNote *note in self.stickyNotes) if (note.panel == owner) { editor = note.textView; break; }
+    if (!editor || editor.hasMarkedText || !YSTrimmedInput(editor.string).length || owner.attachedSheet) {
+        NSBeep();
+        return;
+    }
+    YSOptimizerPanel *preview = [[YSOptimizerPanel alloc] initWithEditor:editor];
+    owner.optimizer = preview;
+    __weak typeof(self) weakSelf = self;
+    preview.writeClipboard = ^BOOL(NSString *result) { return [weakSelf writeTextToClipboard:result]; };
+    preview.openConfiguration = ^{ [weakSelf openOptimizerSettingsForProvider:provider[@"id"]]; };
+    preview.focusEditor = ^(YSMarkdownTextView *view) {
+        YSStickyNote *note = [weakSelf stickyForTextView:view];
+        if (note && !note.floating) {
+            note.raisedForEntry = YES;
+            [weakSelf applyStickyLevel:note];
+        }
+        [view.window makeKeyAndOrderFront:nil];
+        [view.window makeFirstResponder:view];
+    };
+    [preview start:provider];
 }
 
 - (NSButton *)makeFullTextCopyButton:(NSString *)identifier {
@@ -2683,6 +2777,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     note.fullTextCopyButton.frame = NSOffsetRect(note.levelButton.frame, -36, 0);
     note.fullTextCopyButton.autoresizingMask = note.levelButton.autoresizingMask;
     [content addSubview:note.fullTextCopyButton];
+    note.panel.starButton = [self makeOptimizerButton:@"sticky-optimize"];
+    note.panel.starButton.frame = NSOffsetRect(note.levelButton.frame, -72, 0);
+    note.panel.starButton.autoresizingMask = note.levelButton.autoresizingMask;
+    [content addSubview:note.panel.starButton];
     NSButton *close = YSSymbolButton(@"xmark", YSL(@"关闭便签"), self, @selector(closeSticky:));
     close.frame = NSMakeRect(NSWidth(frame) - 42, NSHeight(frame) - 41, 30, 30);
     close.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin;
@@ -2883,6 +2981,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 
 - (void)removeSticky:(YSStickyNote *)note saveCopy:(BOOL)saveCopy {
     if (saveCopy && ![self saveStickyCopy:note]) return;
+    [note.panel.optimizer close];
     [self.stickyNotes removeObjectIdenticalTo:note];
     note.panel.delegate = nil;
     [note.panel close];
@@ -2920,6 +3019,8 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 - (NSString *)effectiveHintText {
     NSString *text = self.hintText ?: @"";
     // Older versions stored the localized default. Only translate built-in hints.
+    if ([text isEqualToString:@"Shift+Return or Save to file · Pin to desktop"])
+        return self.shiftReturnSaves ? YSL(@"Shift+回车或软盘存盘 · 图钉变便签") : DefaultHintText;
     for (NSString *key in @[@"回车或软盘存盘 · 图钉变便签", @"Shift+回车或软盘存盘 · 图钉变便签"]) {
         if ([text isEqualToString:YSLocalizedInLanguage(key, @"zh-Hans")] ||
             [text isEqualToString:YSLocalizedInLanguage(key, @"en")])
@@ -3101,6 +3202,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (BOOL)windowShouldClose:(NSWindow *)sender {
+    if (sender == self.settingsWindow && !self.settingsDone.enabled) return NO;
     if (sender == self.panel) {
         [self requestCloseEditor];
         return NO;
@@ -3203,8 +3305,11 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     self.pinButton.toolTip = YSL(@"钉为桌面便签（保留文本并独立保存）");
     [self.pinButton setAccessibilityLabel:self.pinButton.toolTip];
     [self restoreCopyButton:self.fullTextCopyButton];
+    [self refreshStarButtons];
+    [self.panel.optimizer refreshLanguage];
     [self refreshReturnHints];
     for (YSStickyNote *note in self.stickyNotes) {
+        [note.panel.optimizer refreshLanguage];
         [self restoreCopyButton:note.fullTextCopyButton];
         note.panel.title = YSL(@"双轨记便签");
         note.dragHandle.sticky = YES;
@@ -3232,7 +3337,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
         [previous close];
         [self buildSettingsWindow];
         [self.settingsWindow setFrame:frame display:NO];
-        self.settingsPageControl.selectedSegment = MAX(0,MIN(1,page));
+        self.settingsPageControl.selectedSegment = MAX(0,MIN(2,page));
         [self settingsPageChanged:nil];
         [self refreshSettingsUI];
         if (visible) [self.settingsWindow makeKeyAndOrderFront:nil];
@@ -3341,7 +3446,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     NSTextField *subtitle = YSHelp(YSL(@"主线继续，灵感先记。") );
     NSStackView *identity = YSStack(@[title, subtitle], NSUserInterfaceLayoutOrientationVertical, 4);
     [root addSubview:identity];
-    self.settingsPageControl = YSSegmentedControl(@[YSL(@"通用"), YSL(@"便签")], NSMakeRect(0, 0, 152, 30), self, @selector(settingsPageChanged:));
+    self.settingsPageControl = YSSegmentedControl(@[YSL(@"通用"), YSL(@"便签"), YSL(@"提示词")], NSMakeRect(0, 0, 152, 30), self, @selector(settingsPageChanged:));
     self.settingsPageControl.translatesAutoresizingMaskIntoConstraints = NO;
     self.settingsPageControl.segmentStyle = NSSegmentStyleRounded;
     self.settingsPageControl.font = [NSFont systemFontOfSize:13];
@@ -3448,10 +3553,20 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     tabs.translatesAutoresizingMaskIntoConstraints = NO;
     tabs.tabViewType = NSNoTabsNoBorder;
     self.settingsTabView = tabs;
-    for (NSInteger index = 0; index < 2; index++) {
-        NSTabViewItem *tab = [[NSTabViewItem alloc] initWithIdentifier:index == 0 ? @"general" : @"stickies"];
-        tab.label = index == 0 ? YSL(@"通用") : YSL(@"便签");
-        tab.view = YSSettingsPage(index == 0 ? @[languageSection, folderSection, hotkeySection, returnSection, quickGlassSection, appearanceSection, behaviorSection] : @[stickyGlassSection, stickyOptions, stickyGuide, stickyActions]);
+    self.optimizerSettings = [YSOptimizerSettings new];
+    __weak typeof(self) weakSelf = self;
+    self.optimizerSettings.configurationChanged = ^{ [weakSelf refreshStarButtons]; };
+    self.optimizerSettings.busyChanged = ^(BOOL busy) {
+        weakSelf.settingsPageControl.enabled = weakSelf.settingsDone.enabled = !busy;
+        [weakSelf.settingsWindow standardWindowButton:NSWindowCloseButton].enabled = !busy;
+    };
+    NSArray *pages = @[@[languageSection, folderSection, hotkeySection, returnSection, quickGlassSection, appearanceSection, behaviorSection],
+                       @[stickyGlassSection, stickyOptions, stickyGuide, stickyActions], self.optimizerSettings.sections];
+    NSArray *identifiers = @[@"general", @"stickies", @"prompts"];
+    for (NSUInteger index = 0; index < pages.count; index++) {
+        NSTabViewItem *tab = [[NSTabViewItem alloc] initWithIdentifier:identifiers[index]];
+        tab.label = [self.settingsPageControl labelForSegment:index];
+        tab.view = YSSettingsPage(pages[index]);
         [tabs addTabViewItem:tab];
     }
     [root addSubview:tabs];
@@ -3459,9 +3574,11 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     separator.translatesAutoresizingMaskIntoConstraints = NO;
     [root addSubview:separator];
     NSTextField *footer = YSHelp(YSL(@"修改立即生效") );
+    self.settingsFooter = footer;
     footer.translatesAutoresizingMaskIntoConstraints = NO;
     [root addSubview:footer];
     NSButton *done = [NSButton buttonWithTitle:YSL(@"完成") target:self action:@selector(closeSettings:)];
+    self.settingsDone = done;
     done.translatesAutoresizingMaskIntoConstraints = NO;
     done.bezelStyle = NSBezelStyleRounded;
     done.keyEquivalent = @"\r";
@@ -3471,7 +3588,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
         [identity.topAnchor constraintEqualToAnchor:root.topAnchor constant:18],
         [self.settingsPageControl.trailingAnchor constraintEqualToAnchor:root.trailingAnchor constant:-28],
         [self.settingsPageControl.centerYAnchor constraintEqualToAnchor:identity.centerYAnchor],
-        [self.settingsPageControl.widthAnchor constraintEqualToConstant:[YSCurrentLanguage() isEqualToString:@"en"] ? 180 : 160],
+        [self.settingsPageControl.widthAnchor constraintEqualToConstant:[YSCurrentLanguage() isEqualToString:@"en"] ? 272 : 236],
         [tabs.topAnchor constraintEqualToAnchor:identity.bottomAnchor constant:14],
         [tabs.leadingAnchor constraintEqualToAnchor:root.leadingAnchor],
         [tabs.trailingAnchor constraintEqualToAnchor:root.trailingAnchor],
@@ -3491,6 +3608,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 - (void)settingsPageChanged:(id)sender {
     [self cancelHotkeyCapture];
     [self.settingsTabView selectTabViewItemAtIndex:self.settingsPageControl.selectedSegment];
+    BOOL prompts = self.settingsPageControl.selectedSegment == 2;
+    self.settingsFooter.stringValue = prompts ? YSL(@"点“保存并使用”切换模型") : YSL(@"修改立即生效");
+    self.settingsDone.keyEquivalent = prompts ? @"" : @"\r";
+    self.optimizerSettings.save.keyEquivalent = prompts ? @"\r" : @"";
 }
 
 - (void)refreshSettingsUI {
@@ -3784,10 +3905,14 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)closeSettings:(id)sender {
-    [self.settingsWindow close];
+    if (self.settingsDone.enabled) [self.settingsWindow close];
 }
 
 - (void)windowWillClose:(NSNotification *)notification {
+    if (notification.object == self.settingsWindow) {
+        self.settingsWindow.level = NSNormalWindowLevel;
+        [self.optimizerSettings loadSelection];
+    }
     if (notification.object == self.settingsWindow && self.recordingHotkey) {
         [self cancelHotkeyCapture];
     }

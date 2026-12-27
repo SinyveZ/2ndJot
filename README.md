@@ -35,6 +35,16 @@
 
 你可以沿用当前输入法，包括它提供的语音输入，让空中飞行的新灵感更快落在纸面上。
 
+重启后，贴着屏幕边缘放的便签也会回到原位。如果拔掉显示器后左上角拖动点完全在屏幕外，便签会暂时移到能看见的地方。只要没移动或缩放它，接回显示器再打开双轨记，仍会按原位置恢复。
+
+## 用星星整理提示词（1.9 源码版）
+
+1. 点快捷输入框或便签右上角、复制按钮左边的星星。首次会打开 **设置 → 提示词**。选择 OpenAI、DeepSeek、Kimi、通义千问、智谱 GLM 或豆包，填入自己的 API Key，确认模型 ID，点 **保存并使用**。保存时不会发出请求。
+2. 回到原窗口，点星星。即使只选中一小段，也会把**当前窗口全文**和[编辑规则](src/Resources/PromptOptimizer.md)发给选定的服务商。模型只负责改写，短句可以保留原样，复杂请求按需加上 Markdown 标题和列表。
+3. 在 **原文** 和 **优化稿** 之间切换，核对数字、限制和语气。点 **复制优化稿** 就能直接粘贴给 AI。点 **替换原文** 后可按 **⌘Z** 撤销。如果原文已经改动，只能复制，避免覆盖刚写的内容。
+
+[规则依据与改写示例](docs/PROMPT_OPTIMIZATION.md) · [设置截图](docs/media/optimizer-setup-zh-Hans.png) · [预览截图（模拟回复）](docs/media/optimizer-preview-zh-Hans.png)
+
 ## 快捷键与回车习惯（1.8 源码版）
 
 按 **⌃⇧K（Control + Shift + K）** 直接新建一张空白便签，光标已就位。快捷输入框里的草稿会保留。两组快捷键都能在“设置 → 通用 → 全局快捷键”里单独录制或恢复默认。录制便签快捷键时按 Delete 可以停用它。
@@ -78,7 +88,7 @@ Markdown 保存位置需要选择 Obsidian 库；桌面便签可以独立使用�
 
 ## 本地记录
 
-无需注册账号。速记、草稿和便签保存在本机，应用不上传笔记内容。Obsidian 的同步和输入法的语音服务由它们各自控制。
+日常速记、保存、便签和复制在本机完成，无需注册账号。提示词优化可选，配置后只有点击星星才会发送正文。密钥按服务商存入这台 Mac 的钥匙串。API 费用与数据保留取决于服务商，发送前请去掉敏感信息。Obsidian 的同步和输入法的语音服务由它们各自控制。
 
 ## 反馈与贡献
 
@@ -127,6 +137,16 @@ In a sticky note, press Return for a new line or **Command + Return** to save a 
 
 Keep using your usual input method, including any voice input it offers, to get a fleeting idea onto the page a little faster.
 
+Sticky notes reopen where you left them, even along the Dock. If a disconnected display leaves the drag handle offscreen, the note appears on a connected display temporarily. Leave its position and size alone to recover the original placement the next time you launch with that display connected.
+
+## Polish a prompt (1.9 source build)
+
+1. Click the stars next to Copy All Text in either editor. On first use, **Settings → Prompts** opens. Pick OpenAI, DeepSeek, Kimi, Qwen, GLM or Doubao. Enter your API key, check the model ID and click **Save & Use**. Saving sends no request.
+2. Return to the editor and click the stars. This sends **the entire current draft**, even with a selection, plus the [editing rules](src/Resources/PromptOptimizer.md) to the selected provider. The rules ask the model to edit the prompt, preserve short requests and use Markdown where it helps.
+3. Switch between **Original** and **Revised** to check the wording. Choose **Copy Revision** to keep the original, or **Replace Original** to apply the edit. Press **⌘Z** to undo. Editing the original disables replacement while the texts differ.
+
+[Principles and examples in Chinese](docs/PROMPT_OPTIMIZATION.md) · [Setup](docs/media/optimizer-setup-en.png) · [Preview with a simulated response](docs/media/optimizer-preview-en.png)
+
 ## Shortcuts and Return (1.8 source build)
 
 Press **Control + Shift + K** to start typing in a new blank sticky note. Your Quick Capture draft stays intact. Change or reset either shortcut in **Settings → General → Global Shortcuts**. Press Delete while recording the sticky note shortcut to disable it.
@@ -172,7 +192,7 @@ Apple has not notarized the package. If macOS blocks it on first launch, see [Ap
 
 ## Local storage
 
-You don’t need an account. Captures, drafts, and sticky notes stay on your Mac. 2ndJot doesn’t upload their contents. Obsidian manages its own sync, and your input method handles any dictation service it provides.
+Capturing, saving and copying notes work locally without an account. Prompt optimization is optional. Once configured, clicking the stars sends the current text to your provider. API keys are stored separately in this Mac’s Keychain. Remove sensitive information first. Your provider handles billing and data retention. Obsidian manages its own sync, and your input method handles any dictation service it provides.
 
 ## Feedback and contributions
 

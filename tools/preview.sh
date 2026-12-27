@@ -4,14 +4,15 @@ set -euo pipefail
 ROOT_DIR="${0:A:h:h}"
 PREVIEW_LANGUAGE="${2:-}"
 if (( $# > 2 )) || [[ -n "$PREVIEW_LANGUAGE" && "$PREVIEW_LANGUAGE" != en && "$PREVIEW_LANGUAGE" != zh-Hans ]]; then
-  print -u2 'Usage: tools/preview.sh [settings|editor|light|dark] [en|zh-Hans]'
+  print -u2 'Usage: tools/preview.sh [settings|prompts|editor|light|dark] [en|zh-Hans]'
   exit 1
 fi
 case "${1:-settings}" in
   settings) MODE=--preview-settings ;;
+  prompts) MODE=--prompts-tab ;;
   editor) MODE=--preview-editor ;;
   light|dark) export YIN_SU_PREVIEW_BACKGROUND="$1"; MODE=--preview-stickies ;;
-  *) print -u2 'Usage: tools/preview.sh [settings|editor|light|dark] [en|zh-Hans]'; exit 1 ;;
+  *) print -u2 'Usage: tools/preview.sh [settings|prompts|editor|light|dark] [en|zh-Hans]'; exit 1 ;;
 esac
 PREVIEW_DIR="$(mktemp -d /private/tmp/YinSu-preview.XXXXXX)"
 export YIN_SU_ISOLATED=1

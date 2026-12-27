@@ -9,9 +9,10 @@
 ./tools/check.sh                 # logged-in macOS GUI session required
 ./tools/preview.sh settings en   # disposable English settings preview
 ./tools/preview.sh settings zh-Hans
+./tools/preview.sh prompts zh-Hans
 ```
 
-The check script covers 28 app scenarios per language (56 total), localization resources, and two independent geometry checks. CI performs a smaller build and bilingual save smoke check. Coverage is not a passing result: see [VERIFICATION.md](launch/VERIFICATION.md) for actual runs. Local development uses Apple Silicon, macOS 27.2.1, and SDK 27.3; do not infer SDK 26 or other-machine compatibility from that environment.
+The check script covers 31 app scenarios per language (62 total), localization resources, and two independent geometry checks. CI performs a smaller build and bilingual save smoke check. Coverage is not a passing result: see [VERIFICATION.md](launch/VERIFICATION.md) for actual runs. Local development uses Apple Silicon, macOS 27.2.1, and SDK 27.3; do not infer SDK 26 or other-machine compatibility from that environment.
 
 App-owned text switches immediately through **Settings → General → App language**. The selection is saved as `uiLanguage`; it does not modify system `AppleLanguages`. Native macOS dialogs keep the macOS language, and existing data and folder names remain unchanged.
 
@@ -27,7 +28,7 @@ App-owned text switches immediately through **Settings → General → App langu
 
 ## 双语资源
 
-`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 203 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录和 MIT 许可复制进应用后签名。
+`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 254 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录、提示词编辑规则和 MIT 许可复制进应用后签名。
 
 默认 `system` 跟随系统偏好，在所支持语言中匹配，缺失翻译时回退到英文。“设置 → 通用 → 界面语言”提供跟随系统、简体中文、English；`uiLanguage` 可取 `system`、`zh-Hans`、`en`。菜单、设置、提示和错误即时更新，正文、自定义提示、快捷键、库路径和两组玻璃设置保持原样。
 
@@ -55,9 +56,29 @@ App-owned text switches immediately through **Settings → General → App langu
 
 `--return-mode-check` 通过应用事件队列检查回车互换、提示和清单行为。`--shortcuts-check` 直接向应用的 Carbon 回调投递事件，检查长按、录制、冲突、停用、恢复、焦点与已有数据。两个场景各用独立临时目录，不向系统投递键盘事件。实际全局呼出还需在目标机器上按键确认。
 
+## 星星与提示词优化
+
+[调研与示例](PROMPT_OPTIMIZATION.md)记录依据。[实际规则](../src/Resources/PromptOptimizer.md)作为单个文件随应用签名，每次请求原样读取。应用不在线下载规则。修改后需重建。测试时在两个编辑器分别点击星星，比较原文与优化稿，检查复制、替换、撤销、取消和在等待时继续编辑。
+
+| 服务商及文档 | 预填模型 ID | 固定 HTTPS 主机 | 预填模型的参数 |
+| --- | --- | --- | --- |
+| [OpenAI](https://developers.openai.com/api/docs/models/gpt-6-luna) | `gpt-6-luna` | `api.openai.com` | `reasoning.effort=low` |
+| [DeepSeek](https://api-docs.deepseek.com/zh-cn/) | `deepseek-flash` | `api.deepseek.com` | `thinking.type=disabled` |
+| [Kimi 中国内地](https://platform.kimi.com/docs/api/chat) | `kimi-k3.1-pro` | `api.moonshot.cn` | `reasoning_effort=low` |
+| [通义千问，百炼北京](https://help.aliyun.com/zh/model-studio/base-url) | `qwen-plus` | `dashscope.aliyuncs.com` | 服务商默认 |
+| [智谱 GLM](https://docs.bigmodel.cn/api-reference/%E6%A8%A1%E5%9E%8B-api/%E5%AF%B9%E8%AF%9D%E8%A1%A5%E5%85%A8) | `glm-5.3-flash` | `open.bigmodel.cn` | `reasoning_effort=low` |
+| [豆包，火山方舟北京](https://docs.volcengine.com/docs/ark/chat-api?lang=zh) | `doubao-seed-2-2-turbo-261215` | `ark.cn-beijing.volces.com` | `thinking.type=disabled` |
+
+预填值用于起步，服务商可能调整模型名称或权限。可在“设置 → 提示词”切换到该账号可用的文本模型，豆包也可填写接入点 ID。自定义 ID 只改变请求体中的模型名，省略专用思考参数。模型须支持对应接口和非流式文本输出。
+
+- `YSOptimizerAPI.h` 使用固定的官方接口。OpenAI [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) 使用 `instructions` 与 `input`，显式设置 `store=false`。其余使用 Chat Completions 的单条 system 和单条 user 消息。没有工具定义或此前的聊天记录。一次性会话禁用缓存、凭据存储、Cookie 和重定向，接收上限 4 MiB，拒绝被截断、拒答或无法解析的返回值。取消、失败或关闭预览不会替换原文。服务商可能已接收请求并计费。
+- `YSOptimizerSettings.h` 仅保存启用的服务商 ID 和各自的模型 ID。`YSOptimizerKeys.h` 使用 Security.framework 的 SecItem 接口，以服务商 ID 区分钥匙串条目，在串行队列中读写。构建为 ad-hoc 签名，升级后系统可能再次询问授权，参见 [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)。避免记录请求、密钥、错误响应体或真实草稿。
+- `YSOptimizerPanel.h` 为每份原稿保留独立快照。预览显示完整 Markdown 标记。替换前再次检查当前编辑器、组字和关闭确认状态，复用 TextKit 的替换和撤销。仅复制不会修改正文。
+- `--optimizer-check` 使用内存密钥、独立剪贴板、模拟响应和隔离应用，不发外网请求。两次 `--sticky-placement-check` 共用临时便签文件，分进程检查重启和离屏恢复。普通运行身份拒绝这些检查。真实模型的授权、计费和改写质量需要另外验证。
+
 ## 隔离自检
 
-先构建，再运行 `./tools/check.sh`。需已登录的 macOS 图形会话。脚本先运行 G3、缩放弧线两组几何与本地化资源检查，再复制独立 bundle id 的临时应用；中英文各运行 28 个应用场景，共 56 个。假库、便签和草稿放在 `/private/tmp/YinSu-check.*` 的分语言目录，关闭系统剪贴板写入与 Obsidian 打开。`YIN_SU_ISOLATED=1` 使用每次运行独立的设置域，跳过旧设置迁移、全局快捷键注册和设置窗口位置保存。
+先构建，再运行 `./tools/check.sh`。需已登录的 macOS 图形会话。脚本先运行 G3、缩放弧线两组几何与本地化资源检查，再复制独立 bundle id 的临时应用；中英文各运行 31 个应用场景，共 62 个。假库、便签和草稿放在 `/private/tmp/YinSu-check.*` 的分语言目录，关闭系统剪贴板写入与 Obsidian 打开。`YIN_SU_ISOLATED=1` 使用每次运行独立的设置域，跳过旧设置迁移、全局快捷键注册和设置窗口位置保存。
 
 测试保留临时目录供排查，不读写真实库。独立设置域名称为 `com.sinyve.YinSu.preview.<UUID>`，可能由系统保存在用户 Preferences 目录；不会覆盖 `com.sinyve.YinSu`。请勿在正式日常启动时设置这些变量。
 
@@ -80,6 +101,7 @@ App-owned text switches immediately through **Settings → General → App langu
 ```sh
 ./tools/preview.sh settings en
 ./tools/preview.sh settings zh-Hans
+./tools/preview.sh prompts zh-Hans
 ./tools/preview.sh editor en
 ./tools/preview.sh light zh-Hans
 ./tools/preview.sh dark en
@@ -102,16 +124,16 @@ UI 自检仅验证部分窗口与布局状态，不能证明液态玻璃的实�
 
 ## 私有仓库 CI
 
-目标为 `SinyveZ/2ndJot`，保持私有。工作流使用只读仓库权限，记录实际主机、SDK 与架构，检查双语资源，构建并验证签名、许可与语言文件，再运行两组几何检查和中英文各一次假库 `--self-test`。它不运行完整 GUI 场景，不上传制品，也不发布 Release。
+目标为 `SinyveZ/2ndJot`，保持私有。工作流使用只读仓库权限，记录实际主机、SDK 与架构，检查双语资源，构建并验证签名、许可、提示词编辑规则与语言文件，再运行两组几何检查和中英文各一次假库 `--self-test`。它不运行完整 GUI 场景，不上传制品，也不发布 Release。
 
 真实 Actions 运行链接、提交及结果只记在 [VERIFICATION.md](launch/VERIFICATION.md)。本地通过、工作流存在或 runner 配置正确都不能替代远端成功记录；CI 通过也不代表跨机首次下载安装或所有 macOS 版本通过。
 
 ## 发行
 
-`./release.sh` 在 `dist/` 生成 `2ndJot-1.8.1-arm64.zip`、`2ndJot-1.8.1-source.zip` 和 `2ndJot-1.8.1-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
+`./release.sh` 在 `dist/` 生成 `2ndJot-1.9.0-arm64.zip`、`2ndJot-1.9.0-source.zip` 和 `2ndJot-1.9.0-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
 
 测试和打包使用 Python 3。ZIP 由 `tools/zip-release.py` 写入 UTF-8 文件名标记并保留 Unix 可执行权限；构建时将 MIT 全文放入应用的 `Contents/Resources/LICENSE` 后再签名。
 
 源码 ZIP 解压后应能直接运行 `./build.sh`。`./tools/prepare-public.sh` 另外生成 `.launch-work/` 下的干净目录，不包含旧 Git 历史与 dist，也不会上传或建库。物理应用包名为 `2ndJot.app`，应用内中文为“双轨记”、英文为“2ndJot”；可执行文件仍为 `YinSu`，设置域仍为 `com.sinyve.YinSu`，便签目录仍为 `~/Library/Application Support/YinSu`。更名不迁移或重命名用户笔记。
 
-版本在 `src/Info.plist`，当前 1.8.1 / build 22。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。
+版本在 `src/Info.plist`，当前 1.9.0 / build 23。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。

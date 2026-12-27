@@ -36,6 +36,11 @@ checks = [
     (['--pin-check'], ['pinGeometry=1 pinDragTarget=1 pinMotionRespected=1 pinAnimationSettled=1 pinMotionSample=1 pinContentPreserved=1 pinTransitionAnchor=1 centralPinAbsent=1']),
     (['--pin-check', '--reduce-pin-motion'], ['pinGeometry=1 pinDragTarget=1 pinMotionRespected=1 pinAnimationSettled=1 pinMotionSample=1 pinContentPreserved=1 pinTransitionAnchor=1 centralPinAbsent=1']),
     (['--save-button-check'], ['saveButtonWrites=1 pinDoesNotWriteMarkdown=1 stickyCloseAsks=1 stickyCloseSaves=1 saveButtonRetryNoDuplicate=1']),
+    (['--optimizer-check'], ['optimizerAPIs=1', 'optimizerSetup=1 optimizerScopedKey=1',
+                             'optimizerReuse=1 optimizerLanguage=1 optimizerScroll=1',
+                             'optimizerPreview=1 optimizerCopy=1 optimizerApply=1 optimizerUndo=1',
+                             'optimizerSticky=1 optimizerStale=1 optimizerLayout=1',
+                             'optimizerFailure=1 optimizerCancel=1 optimizerKeyRemoved=1']),
     (['--copy-button-check'], ['quickCopyAll=1 stickyCopyAll=1 copyEmptySafe=1 copyLayout=1 copyFeedback=1']),
     (['--markdown-check'], ['quickTaskClick=1 taskUndo=1 taskRedo=1 taskPin=1 stickyTaskClick=1 stickyMarkdownCopy=1',
                             'taskCreated=1 taskContinued=1 taskExited=1 quickMarkdownSave=1',
@@ -76,7 +81,7 @@ for language in ("zh-Hans", "en"):
         markdown = flags[0] in {'--markdown-check', '--markdown-restore-check'}
         if flags[0] == '--sticky-placement-check':
             environment['YIN_SU_STICKY_STORE'] = str(language_folder / 'placement.plist')
-        if markdown or flags[0] in {'--markdown-editing-check', '--return-mode-check', '--shortcuts-check', '--glass-check', '--pin-check', '--save-button-check', '--copy-button-check', '--brand-check', '--corner-check', '--resize-check', '--localization-check', '--draft-failure-check'}:
+        if markdown or flags[0] in {'--markdown-editing-check', '--return-mode-check', '--shortcuts-check', '--glass-check', '--pin-check', '--save-button-check', '--copy-button-check', '--optimizer-check', '--brand-check', '--corner-check', '--resize-check', '--localization-check', '--draft-failure-check'}:
             case_dir = language_folder / 'markdown' if markdown else Path(tempfile.mkdtemp(prefix='case-', dir=language_folder))
             (case_dir / 'Vault' / '.obsidian').mkdir(parents=True, exist_ok=markdown)
             environment.update(VOICE_NOTE_FOLDER_PATH=str(case_dir / 'Vault' / 'Notes'),

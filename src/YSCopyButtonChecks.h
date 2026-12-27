@@ -12,7 +12,8 @@
     [self updateHintLayout];
     [self.panel.contentView layoutSubtreeIfNeeded];
     NSButton *quick = self.fullTextCopyButton;
-    BOOL layout = NSMaxX(self.statusLabel.frame) < NSMinX(quick.frame) && NSMaxX(self.pinButton.frame) <= PanelWidth &&
+    NSRect star = self.panel.starButton.frame;
+    BOOL layout = NSMaxX(self.statusLabel.frame) < NSMinX(star) && NSMaxX(star) < NSMinX(quick.frame) && NSMaxX(self.pinButton.frame) <= PanelWidth &&
         NSMaxX(quick.frame) < NSMinX(self.saveButton.frame) && fabs(NSMidY(quick.frame) - NSMidY(self.saveButton.frame)) <= 1 &&
         [self.panelContentView hitTest:NSMakePoint(NSMidX(quick.frame), NSMidY(quick.frame))] == quick;
     self.pendingOpenNoteURL = [ConfiguredNotesFolder() URLByAppendingPathComponent:@"pending.md"];

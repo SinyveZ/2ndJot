@@ -19,6 +19,7 @@ cp "$ROOT_DIR/src/Info.plist" "$APP_DIR/Contents/Info.plist"
 "$ROOT_DIR/tools/build-assets.sh" "$BUILD_DIR" >&2
 cp "$BUILD_DIR/BrandAssets/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
 cp "$ROOT_DIR/LICENSE" "$APP_DIR/Contents/Resources/LICENSE"
+cp "$ROOT_DIR/src/Resources/PromptOptimizer.md" "$APP_DIR/Contents/Resources/"
 for LOCALIZED_DIR in "$ROOT_DIR"/src/Resources/*.lproj(/N); do
   ditto --norsrc --noextattr "$LOCALIZED_DIR" "$APP_DIR/Contents/Resources/${LOCALIZED_DIR:t}"
 done
@@ -32,6 +33,7 @@ clang \
   -framework ApplicationServices \
   -framework Carbon \
   -framework QuartzCore \
+  -framework Security \
   -framework ServiceManagement \
   -o "$APP_DIR/Contents/MacOS/YinSu" \
   "$ROOT_DIR/src/main.m"

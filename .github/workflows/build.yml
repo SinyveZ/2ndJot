@@ -29,6 +29,7 @@ jobs:
           app_dir=/private/tmp/YinSu-build/2ndJot.app
           codesign --verify --deep --strict "$app_dir"
           cmp LICENSE "$app_dir/Contents/Resources/LICENSE"
+          cmp src/Resources/PromptOptimizer.md "$app_dir/Contents/Resources/PromptOptimizer.md"
           for language in en zh-Hans; do
             for table in Localizable InfoPlist; do
               cmp "src/Resources/$language.lproj/$table.strings" \

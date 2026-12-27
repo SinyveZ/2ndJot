@@ -1,5 +1,11 @@
 # Changelog · 更新日志
 
+## 1.9.0（本地构建，build 23，2026-12-28）
+
+- 贴近 Dock 和屏幕边缘的便签重启后保留原坐标。原显示器断开时暂时找回拖动点，未移动或缩放的便签保留原位置。
+- 快捷输入框和便签右上新增星星。用自己的 API Key 按需整理当前窗口的提示词，预览 Markdown 后复制或替换。替换可撤销，原文变动时会阻止覆盖。详见[规则和示例](docs/PROMPT_OPTIMIZATION.md)。
+- Sticky notes keep their saved positions across restarts, including along the Dock. Both editors now offer optional prompt editing with your own provider key. Review the Markdown before copying or replacing. Undo restores the original.
+
 ## 1.8.1（本地构建，build 22，2026-12-28）
 
 - 快捷输入框和每张桌面便签右上角新增「复制全文」。点击可复制整篇 Markdown 原文，保留选区、缩进和换行。空框不会清空剪贴板。
