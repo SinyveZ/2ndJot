@@ -687,14 +687,18 @@ static void RunSelfTest(void) {
     printf("uiLanguage=%s appName=%s\n%s\n%s\n", YSCurrentLanguage().UTF8String, YSL(@"双轨记").UTF8String, noteURL.path.UTF8String, openURL.absoluteString.UTF8String ?: "");
 }
 
+#import "YSOptimizerKeys.h"
 #import "YSOptimizerAPI.h"
 #import "YSOptimizerAPIChecks.h"
-#import "YSOptimizerKeys.h"
 #import "YSOptimizerSettings.h"
 
 @class YSOptimizerPanel;
 @interface YSEditorPanel : NSPanel
 @property (strong) YSOptimizerPanel *optimizer;
+@property (strong) YSOptimizerRequest *inlineRequest;
+@property (strong) NSProgressIndicator *optimizerProgress;
+@property (weak) NSTextField *optimizerStatus;
+@property (copy) NSString *optimizerMessage;
 @property (strong) NSButton *starButton;
 @end
 
@@ -2040,8 +2044,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     NSMenuItem *editMenuItem = [[NSMenuItem alloc] initWithTitle:YSL(@"编辑") action:nil keyEquivalent:@""];
     NSMenu *editMenu = [NSMenu new];
     [editMenu addItemWithTitle:YSL(@"撤销") action:@selector(undo:) keyEquivalent:@"z"];
-    NSMenuItem *redo = [editMenu addItemWithTitle:YSL(@"重做") action:@selector(redo:) keyEquivalent:@"z"];
-    redo.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
+    [editMenu addItemWithTitle:YSL(@"重做") action:@selector(redo:) keyEquivalent:@"Z"];
     [editMenu addItem:[NSMenuItem separatorItem]];
     [editMenu addItemWithTitle:YSL(@"剪切") action:@selector(cut:) keyEquivalent:@"x"];
     [editMenu addItemWithTitle:YSL(@"复制") action:@selector(copy:) keyEquivalent:@"c"];
@@ -2188,6 +2191,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     [self applyGlassPreferences];
 
     self.statusLabel = [NSTextField labelWithString:self.hintText ?: @""];
+    self.panel.optimizerStatus = self.statusLabel;
     self.statusLabel.font = [NSFont systemFontOfSize:12];
     self.statusLabel.textColor = [NSColor colorWithWhite:1 alpha:0.55];
     self.statusLabel.translatesAutoresizingMaskIntoConstraints = NO;
@@ -2388,6 +2392,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)clearEditorAndDraft {
+    [self clearInlineOptimization:self.panel];
     [self.panel.optimizer close];
     [self clearPendingOpen];
     [self.draftSaveTimer invalidate];
@@ -2467,10 +2472,18 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)updateStarButton:(NSButton *)button {
+    YSEditorPanel *owner = (YSEditorPanel *)button.window;
     NSDictionary *provider = YSActiveProvider();
-    button.toolTip = provider ? [NSString stringWithFormat:YSL(@"用 %@ 优化当前窗口的提示词"), YSProviderName(provider)]
-                              : YSL(@"设置提示词优化…");
+    NSString *hint = provider ? [NSString stringWithFormat:YSL(@"用 %@ 优化当前窗口的提示词"), YSProviderName(provider)]
+                               : YSL(@"设置提示词优化…");
+    if (owner.inlineRequest) {
+        hint = YSL(@"正在优化，点按取消");
+        owner.optimizerMessage = hint;
+        owner.optimizerStatus.stringValue = hint;
+    }
+    button.toolTip = hint;
     [button setAccessibilityLabel:button.toolTip];
+    button.image = owner.inlineRequest ? nil : YSSymbolImage(@"sparkles", hint);
 }
 
 - (void)refreshStarButtons {
@@ -2503,15 +2516,101 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     [self.settingsWindow makeFirstResponder:self.optimizerSettings.providers];
 }
 
+- (void)clearInlineOptimization:(YSEditorPanel *)owner {
+    if (!owner.inlineRequest && !owner.optimizerMessage) return;
+    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(clearInlineOptimization:) object:owner];
+    [owner.inlineRequest cancel];
+    owner.inlineRequest = nil;
+    [owner.optimizerProgress stopAnimation:nil];
+    [owner.optimizerProgress removeFromSuperview];
+    owner.optimizerProgress = nil;
+    if ([owner.optimizerStatus.stringValue isEqual:owner.optimizerMessage]) {
+        if (owner == self.panel) [self restoreHintText];
+        else owner.optimizerStatus.stringValue = @"";
+    }
+    owner.optimizerMessage = nil;
+    [self updateStarButton:owner.starButton];
+}
+
+- (void)showOptimizerMessage:(NSString *)message inPanel:(YSEditorPanel *)owner symbol:(NSString *)symbol {
+    owner.optimizerMessage = message;
+    owner.optimizerStatus.stringValue = message;
+    owner.starButton.toolTip = message;
+    [owner.starButton setAccessibilityLabel:message];
+    NSAccessibilityPostNotificationWithUserInfo(NSApp, NSAccessibilityAnnouncementRequestedNotification,
+        @{NSAccessibilityAnnouncementKey:message, NSAccessibilityPriorityKey:@(NSAccessibilityPriorityMedium)});
+    if (owner.inlineRequest) return;
+    if (symbol) owner.starButton.image = YSSymbolImage(symbol, message);
+    NSTimeInterval delay = [symbol isEqual:@"exclamationmark.triangle"] ? 6.0 : 2.0;
+    [self performSelector:@selector(clearInlineOptimization:) withObject:owner afterDelay:delay];
+}
+
+- (void)startInlineOptimization:(YSMarkdownTextView *)editor provider:(NSDictionary *)provider {
+    YSEditorPanel *owner = (YSEditorPanel *)editor.window;
+    NSString *original = [editor.string copy];
+    NSString *account = provider[@"id"];
+    YSOptimizerRequest *task = [YSOptimizerRequest new];
+    owner.inlineRequest = task;
+    [owner makeFirstResponder:editor];
+    owner.starButton.image = nil;
+    NSProgressIndicator *progress = [YSOptimizerProgress new];
+    progress.style = NSProgressIndicatorStyleSpinning;
+    progress.controlSize = NSControlSizeSmall;
+    progress.translatesAutoresizingMaskIntoConstraints = NO;
+    [owner.starButton addSubview:progress];
+    [progress.centerXAnchor constraintEqualToAnchor:owner.starButton.centerXAnchor].active = YES;
+    [progress.centerYAnchor constraintEqualToAnchor:owner.starButton.centerYAnchor].active = YES;
+    owner.optimizerProgress = progress;
+    [progress startAnimation:nil];
+    [self showOptimizerMessage:YSL(@"正在优化，点按取消") inPanel:owner symbol:nil];
+
+    __weak YSEditorPanel *weakOwner = owner;
+    __weak YSMarkdownTextView *weakEditor = editor;
+    __weak YSOptimizerRequest *weakTask = task;
+    __weak typeof(self) weakSelf = self;
+    [task startAccount:account model:YSConfiguredModel(account) text:original canSend:^BOOL{
+        return weakOwner.inlineRequest == weakTask && YSOptimizerCanReplace(weakEditor, original);
+    } completion:^(NSString *result, NSString *code) {
+        YSEditorPanel *panel = weakOwner;
+        YSMarkdownTextView *view = weakEditor;
+        if (!panel || panel.inlineRequest != weakTask) return;
+        // Detach before insertText: posts its own textDidChange:. Never bring a background note forward.
+        [weakSelf clearInlineOptimization:panel];
+        if (view.window != panel || !panel.isVisible) return;
+        if ([code isEqual:@"changed"] || !YSOptimizerCanReplace(view, original)) {
+            NSString *message = [view.string isEqual:original] ? YSL(@"已取消优化") : YSL(@"原文已变动，未替换。");
+            [weakSelf showOptimizerMessage:message inPanel:panel symbol:nil];
+        } else if (code || !result.length) {
+            [weakSelf showOptimizerMessage:YSOptimizerProblem(code) inPanel:panel symbol:@"exclamationmark.triangle"];
+        } else if ([result isEqual:original]) {
+            [weakSelf showOptimizerMessage:YSL(@"模型保留了原文。") inPanel:panel symbol:nil];
+        } else {
+            YSReplacePrompt(view, result);
+            [weakSelf showOptimizerMessage:YSL(@"已优化，按 ⌘Z 撤销") inPanel:panel symbol:@"checkmark"];
+        }
+    }];
+}
+
 - (void)optimizePrompt:(NSButton *)sender {
     YSEditorPanel *owner = (YSEditorPanel *)sender.window;
     if (owner.optimizer) { [owner.optimizer makeKeyAndOrderFront:nil]; return; }
+    BOOL cancelling = owner.inlineRequest != nil;
+    [self clearInlineOptimization:owner];
+    if (cancelling) {
+        [self showOptimizerMessage:YSL(@"已取消优化") inPanel:owner symbol:nil];
+        return;
+    }
     NSDictionary *provider = YSActiveProvider();
     if (!provider) { [self openOptimizerSettingsForProvider:nil]; return; }
     YSMarkdownTextView *editor = owner == self.panel ? self.textView : nil;
     for (YSStickyNote *note in self.stickyNotes) if (note.panel == owner) { editor = note.textView; break; }
-    if (!editor || editor.hasMarkedText || !YSTrimmedInput(editor.string).length || owner.attachedSheet) {
+    if (!editor || editor.hasMarkedText || !YSTrimmedInput(editor.string).length || owner.attachedSheet ||
+        (owner == self.panel && self.openingNote)) {
         NSBeep();
+        return;
+    }
+    if (!YSOptimizerUsesPreview()) {
+        [self startInlineOptimization:editor provider:provider];
         return;
     }
     YSOptimizerPanel *preview = [[YSOptimizerPanel alloc] initWithEditor:editor];
@@ -2574,6 +2673,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)commitEditor {
+    [self clearInlineOptimization:self.panel];
     NSString *text = [self.textView.string copy];
     if (self.pendingOpenNoteURL && [text isEqualToString:self.pendingOpenText]) {
         [self openSavedNote:self.pendingOpenNoteURL];
@@ -2762,6 +2862,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     note.statusLabel = YSLabel(@"", NSMakeRect(20, 5, NSWidth(frame) - 60, 18),
                                [NSFont systemFontOfSize:10], [NSColor colorWithWhite:1 alpha:0.65]);
     note.statusLabel.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
+    note.panel.optimizerStatus = note.statusLabel;
     [content addSubview:note.statusLabel];
 
     YSDragHandle *handle = [[YSDragHandle alloc] initWithFrame:NSMakeRect(DragHandleInset, NSHeight(frame) - DragHandleInset - DragHandleDiameter,
@@ -2958,9 +3059,11 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 - (void)commitSticky:(YSStickyNote *)note {
     if (![note.textView.string stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length) { NSBeep(); return; }
     if (![self saveStickyCopy:note]) return;
-    note.statusLabel.stringValue = YSL(@"已另存到速记库；便签仍保留");
+    NSString *saved = YSL(@"已另存到速记库；便签仍保留");
+    note.statusLabel.stringValue = saved;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if ([self.stickyNotes containsObject:note]) note.statusLabel.stringValue = @"";
+        if ([self.stickyNotes containsObject:note] && [note.statusLabel.stringValue isEqual:saved])
+            note.statusLabel.stringValue = note.panel.optimizerMessage ?: @"";
     });
 }
 
@@ -2984,6 +3087,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 
 - (void)removeSticky:(YSStickyNote *)note saveCopy:(BOOL)saveCopy {
     if (saveCopy && ![self saveStickyCopy:note]) return;
+    [self clearInlineOptimization:note.panel];
     [note.panel.optimizer close];
     [self.stickyNotes removeObjectIdenticalTo:note];
     note.panel.delegate = nil;
@@ -3217,6 +3321,10 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
 }
 
 - (void)textDidChange:(NSNotification *)notification {
+    YSEditorPanel *owner = (YSEditorPanel *)[notification.object window];
+    BOOL interrupted = [owner isKindOfClass:YSEditorPanel.class] && owner.inlineRequest != nil;
+    if ([owner isKindOfClass:YSEditorPanel.class]) [self clearInlineOptimization:owner];
+    if (interrupted) [self showOptimizerMessage:YSL(@"原文已变动，未替换。") inPanel:owner symbol:nil];
     if (notification.object != self.textView) {
         if ([self stickyForTextView:notification.object]) {
             [self.stickySaveTimer invalidate];
@@ -3229,7 +3337,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     if (self.pendingOpenNoteURL && ![self.textView.string isEqualToString:self.pendingOpenText]) {
         [self clearPendingOpen];
     }
-    if (self.panel.isVisible) {
+    if (self.panel.isVisible && !interrupted) {
         [self restoreHintText];
     }
     [self updatePanelSizeForContent];
@@ -3308,9 +3416,9 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     self.pinButton.toolTip = YSL(@"钉为桌面便签（保留文本并独立保存）");
     [self.pinButton setAccessibilityLabel:self.pinButton.toolTip];
     [self restoreCopyButton:self.fullTextCopyButton];
-    [self refreshStarButtons];
     [self.panel.optimizer refreshLanguage];
     [self refreshReturnHints];
+    [self refreshStarButtons];
     for (YSStickyNote *note in self.stickyNotes) {
         [note.panel.optimizer refreshLanguage];
         [self restoreCopyButton:note.fullTextCopyButton];

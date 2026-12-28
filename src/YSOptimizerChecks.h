@@ -15,7 +15,8 @@
         [self.panel.starButton performClick:nil];
         YSOptimizerSettings *form = self.optimizerSettings;
         BOOL setup = self.settingsWindow.isVisible && self.settingsPageControl.selectedSegment == 2 &&
-            form.providers.numberOfItems == 6 && !YSActiveProvider() && !self.panel.optimizer;
+            form.providers.numberOfItems == 6 && !YSActiveProvider() && !self.panel.optimizer &&
+            !YSOptimizerUsesPreview() && form.previewBeforeReplacing.state == NSControlStateValueOff;
         [form.providers selectItemAtIndex:1];
         [form providerChanged:nil];
         NSString *sentinel = NSUUID.UUID.UUIDString;
@@ -43,9 +44,136 @@
             [form providerChanged:nil];
             printf("optimizerSetup=%d optimizerScopedKey=%d\n", saved,scoped);
             [self.settingsWindow close];
-            [self checkQuickOptimization];
+            [self checkInlineQuick];
         }];
     });
+}
+
+- (BOOL)performOptimizerUndo:(YSMarkdownTextView *)editor redo:(BOOL)redo {
+    // Route the synthetic shortcut to the tested window if focus moved during autosave.
+    if (!editor.window.isKeyWindow) [editor.window makeKeyAndOrderFront:nil];
+    NSEventModifierFlags flags = NSEventModifierFlagCommand | (redo ? NSEventModifierFlagShift : 0);
+    NSEvent *key = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:flags
+        timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:editor.window.windowNumber context:nil
+        characters:redo ? @"Z" : @"z" charactersIgnoringModifiers:redo ? @"Z" : @"z" isARepeat:NO keyCode:kVK_ANSI_Z];
+    return editor.window.firstResponder == editor && [NSApp.mainMenu performKeyEquivalent:key];
+}
+
+- (void)checkInlineQuick {
+    [self showEditor];
+    YSMarkdownTextView *view = self.textView;
+    NSString *source = @"  帮我整理两件事 🍵\n- [x] 买茶\n- [ ] 买杯子\n";
+    NSString *result = @"## 采购清单\n\n- [x] 买茶\n- [ ] 买杯子";
+    [view insertText:source replacementRange:NSMakeRange(0,view.string.length)];
+    view.selectedRange = NSMakeRange(2,3);
+    YSOptimizerMockNextSuccess(result);
+    NSButton *star = self.panel.starButton;
+    [star performClick:nil];
+    [self.panel.contentView layoutSubtreeIfNeeded];
+    NSRect spinner = self.panel.optimizerProgress.frame;
+    BOOL busy = self.panel.inlineRequest && self.panel.optimizerProgress.superview == star && !self.panel.optimizer &&
+        NSWidth(spinner) > 0 && NSHeight(spinner) > 0 && fabs(NSMidX(spinner)-NSMidX(star.bounds)) <= 1 &&
+        fabs(NSMidY(spinner)-NSMidY(star.bounds)) <= 1 &&
+        [self.panelContentView hitTest:NSMakePoint(NSMidX(star.frame),NSMidY(star.frame))] == star;
+    [self waitForOptimizer:^BOOL{ return !self.panel.inlineRequest && !self.draftSaveTimer.isValid; } tries:120 then:^{
+        BOOL quick = busy && !self.panel.optimizer && !self.panel.optimizerProgress && [view.string isEqual:result] &&
+            [view.syntax containsIndex:0] && [[self loadEditorDraft] isEqual:result] && !CountMarkdownNotes();
+        BOOL undo = [self performOptimizerUndo:view redo:NO] && [view.string isEqual:source];
+        BOOL redo = [self performOptimizerUndo:view redo:YES] && [view.string isEqual:result];
+        printf("inlineQuick=%d inlineUndo=%d inlineRedo=%d\n",quick,undo,redo);
+        [self checkInlineConflicts];
+    }];
+}
+
+- (void)checkInlineConflicts {
+    YSMarkdownTextView *view = self.textView;
+    NSButton *star = self.panel.starButton;
+    NSString *source = [view.string copy];
+    [view.undoManager removeAllActions];
+    YSOptimizerMockNextSuccess(@"Old result");
+    [star performClick:nil];
+    [star performClick:nil];
+    BOOL cancelled = !self.panel.inlineRequest && [star.toolTip isEqual:YSL(@"已取消优化")];
+    [star performClick:nil];
+    [view insertText:@"!" replacementRange:NSMakeRange(source.length,0)];
+    BOOL edited = !self.panel.inlineRequest && [view.string isEqual:[source stringByAppendingString:@"!"]];
+    [view.undoManager undo];
+    // A new draft may even have identical text. No earlier key lookup can consume its response.
+    [star performClick:nil];
+    [self discardEditor];
+    [self showEditor];
+    view.string = source;
+    BOOL cleared = !self.panel.inlineRequest && !view.undoManager.canUndo;
+    YSOptimizerMockNextSuccess(source);
+    [star performClick:nil];
+    [self waitForOptimizer:^BOOL{ return !self.panel.inlineRequest; } tries:120 then:^{
+        BOOL same = [view.string isEqual:source] && !view.undoManager.canUndo && [star.toolTip isEqual:YSL(@"模型保留了原文。")];
+        YSOptimizerMockNext(401,@{@"error":@"private-response"});
+        [star performClick:nil];
+        [self waitForOptimizer:^BOOL{ return !self.panel.inlineRequest; } tries:120 then:^{
+            BOOL failure = !self.panel.optimizer && [view.string isEqual:source] && !view.undoManager.canUndo &&
+                [star.toolTip isEqual:YSOptimizerProblem(@"auth")];
+            printf("inlineCancel=%d inlineEdit=%d inlineClear=%d inlineSame=%d inlineFailure=%d\n",
+                cancelled,edited,cleared,same,failure);
+            [self checkInlineWhileSending];
+        }];
+    }];
+}
+
+- (void)checkInlineWhileSending {
+    // Queue the edit after the key lookup and before the mock response can reach the main queue.
+    YSMarkdownTextView *view = self.textView;
+    NSString *original = [view.string copy];
+    YSOptimizerMockNextSuccess(@"Stale revision");
+    void (^fixture)(NSMutableURLRequest *, NSURLSessionConfiguration *) = YSOptimizerNextFixture;
+    YSOptimizerNextFixture = ^(NSMutableURLRequest *request, NSURLSessionConfiguration *config) {
+        fixture(request, config);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            BOOL sent = self.panel.inlineRequest != nil;
+            [view insertText:@"!" replacementRange:NSMakeRange(original.length,0)];
+            [self waitForOptimizer:^BOOL{ return !self.draftSaveTimer.isValid; } tries:120 then:^{
+                NSString *typed = [original stringByAppendingString:@"!"];
+                BOOL preserved = sent && !self.panel.inlineRequest && [view.string isEqual:typed] &&
+                    [[self loadEditorDraft] isEqual:typed] && !self.panel.optimizer;
+                printf("inlineInFlight=%d\n",preserved);
+                [self checkInlineSticky];
+            }];
+        });
+    };
+    [self.panel.starButton performClick:nil];
+}
+
+- (void)checkInlineSticky {
+    [self showStickyFromMenu:nil];
+    YSStickyNote *note = self.stickyNotes.lastObject;
+    NSString *source = @"请整理这张便签", *result = @"## 待整理的事项\n\n- [ ] 喝茶";
+    note.textView.string = source;
+    NSString *other = [self.textView.string copy];
+    YSOptimizerMockNextSuccess(result);
+    [note.panel.starButton performClick:nil];
+    [self.panel makeKeyAndOrderFront:nil];
+    [self waitForOptimizer:^BOOL{ return !note.panel.inlineRequest && !self.stickySaveTimer.isValid; } tries:120 then:^{
+        NSDictionary *store = [NSDictionary dictionaryWithContentsOfURL:StickyStoreURL()];
+        BOOL applied = !note.panel.optimizer && [note.textView.string isEqual:result] &&
+            [[store[@"notes"] lastObject][@"text"] isEqual:result];
+        BOOL focus = self.panel.isKeyWindow && [self.textView.string isEqual:other];
+        [note.panel makeKeyAndOrderFront:nil];
+        BOOL undo = [self performOptimizerUndo:note.textView redo:NO] && [note.textView.string isEqual:source];
+        [self waitForOptimizer:^BOOL{ return !self.stickySaveTimer.isValid; } tries:120 then:^{
+            NSDictionary *saved = [NSDictionary dictionaryWithContentsOfURL:StickyStoreURL()];
+            BOOL restored = undo && [[saved[@"notes"] lastObject][@"text"] isEqual:source];
+            [note.panel.starButton performClick:nil];
+            [self removeSticky:note saveCopy:NO];
+            [self.optimizerSettings.previewBeforeReplacing performClick:nil];
+            YSOptimizerSettings *reloaded = [YSOptimizerSettings new];
+            [reloaded sections];
+            BOOL mode = YSOptimizerUsesPreview() && reloaded.previewBeforeReplacing.state == NSControlStateValueOn &&
+                [YSActiveProvider()[@"id"] isEqual:@"openai"];
+            printf("inlineSticky=%d inlineFocus=%d inlineRestore=%d inlineClose=%d previewPreference=%d\n",
+                applied,focus,restored,!note.panel.inlineRequest,mode);
+            [self checkQuickOptimization];
+        }];
+    }];
 }
 
 - (void)checkQuickOptimization {

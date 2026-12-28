@@ -1,4 +1,10 @@
-// Only the provider ID and model names belong in preferences.
+// API keys stay in Keychain. The preview preference applies to both editors and all providers.
+static NSString *const YSOptimizerPreviewKey = @"optimizerPreviewBeforeReplacing";
+
+static BOOL YSOptimizerUsesPreview(void) {
+    return [YSPreferences() boolForKey:YSOptimizerPreviewKey];
+}
+
 static NSDictionary<NSString *, NSString *> *YSProviderForID(NSString *identifier) {
     for (NSDictionary *provider in YSOptimizerProviders())
         if ([provider[@"id"] isEqual:identifier]) return provider;
@@ -35,6 +41,7 @@ static NSString *YSTrimmedInput(NSString *text) {
 @property (strong) NSTextField *status;
 @property (strong) NSButton *save;
 @property (strong) NSButton *remove;
+@property (strong) NSButton *previewBeforeReplacing;
 @property (copy) void (^configurationChanged)(void);
 @property (copy) void (^busyChanged)(BOOL);
 - (NSArray<NSView *> *)sections;
@@ -66,14 +73,24 @@ static NSString *YSTrimmedInput(NSString *text) {
     self.remove = [NSButton buttonWithTitle:YSL(@"删除密钥…") target:self action:@selector(confirmRemoval:)];
     self.save.bezelStyle = self.remove.bezelStyle = NSBezelStyleRounded;
     NSView *actions = YSStack(@[self.save, self.remove], NSUserInterfaceLayoutOrientationHorizontal, 10);
+    self.previewBeforeReplacing = [NSButton checkboxWithTitle:YSL(@"替换前在新窗口预览")
+        target:self action:@selector(previewChanged:)];
+    self.previewBeforeReplacing.state = YSOptimizerUsesPreview() ? NSControlStateValueOn : NSControlStateValueOff;
     [self loadSelection];
     return @[YSSection(YSL(@"提示词优化"), @[
-        YSHelp(YSL(@"点输入框或便签上的星星，将当前窗口的全文和优化规则发给所选服务商。模型只改写提示词。你可以预览、复制或替换原文。")),
+        YSHelp(YSL(@"点输入框或便签上的星星，会将当前窗口的全文和优化规则发给所选服务商。模型只改写提示词。")),
         YSRow(YSL(@"服务商"),self.providers), YSRow(YSL(@"模型 ID"),self.model),
         YSRow(@"API Key",self.secret), self.endpoint, actions, self.status]),
+        YSSection(YSL(@"优化结果"), @[self.previewBeforeReplacing,
+        YSHelp(YSL(@"默认直接在原窗口替换全文，按 ⌘Z 可撤销。开启预览后，可以对照原文，再决定复制优化稿或替换原文。"))]),
         YSSection(YSL(@"隐私与费用"), @[
         YSHelp(YSL(@"密钥按服务商保存在这台 Mac 的钥匙串中。保存配置不会发送请求。")),
         YSHelp(YSL(@"API 由服务商按你的账户计费，数据保留规则以服务商为准。发送前请移除敏感信息。"))])];
+}
+
+- (void)previewChanged:(NSButton *)sender {
+    [YSPreferences() setBool:sender.state == NSControlStateValueOn forKey:YSOptimizerPreviewKey];
+    if (self.configurationChanged) self.configurationChanged();
 }
 
 - (void)loadSelection {

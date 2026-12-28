@@ -124,6 +124,8 @@ typedef void (^YSOptimizerCompletion)(NSString *result, NSString *errorMessage);
 static void (^YSOptimizerNextFixture)(NSMutableURLRequest *, NSURLSessionConfiguration *);
 
 @interface YSOptimizerRequest : NSObject <NSURLSessionDataDelegate>
+- (void)startAccount:(NSString *)account model:(NSString *)model text:(NSString *)original
+              canSend:(BOOL (^)(void))canSend completion:(YSOptimizerCompletion)completion;
 - (void)startProvider:(NSString *)providerID model:(NSString *)model key:(NSString *)key
                  text:(NSString *)original completion:(YSOptimizerCompletion)completion;
 - (void)cancel;
@@ -150,6 +152,19 @@ static void (^YSOptimizerNextFixture)(NSMutableURLRequest *, NSURLSessionConfigu
     YSOptimizerCompletion completion = _completion;
     [self cancel];
     if (completion) completion(result, error);
+}
+
+- (void)startAccount:(NSString *)account model:(NSString *)model text:(NSString *)original
+              canSend:(BOOL (^)(void))canSend completion:(YSOptimizerCompletion)completion {
+    // Cancelling while a Keychain authorization prompt is open must also prevent the HTTP request.
+    [self cancel];
+    NSUInteger pending = _generation;
+    [YSOptimizerKeys readAccount:account completion:^(NSString *key, OSStatus status) {
+        if (pending != self->_generation) return;
+        if (canSend && !canSend()) { completion(nil, @"changed"); return; }
+        if (status != errSecSuccess || !key.length) { completion(nil, @"key"); return; }
+        [self startProvider:account model:model key:key text:original completion:completion];
+    }];
 }
 
 - (void)startProvider:(NSString *)providerID model:(NSString *)model key:(NSString *)key

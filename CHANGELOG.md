@@ -1,5 +1,11 @@
 # Changelog · 更新日志
 
+## 1.9.2（源码版，build 25，2026-12-28）
+
+- 快捷输入框和便签默认在原窗口优化全文。按一次 ⌘Z 撤销，按 ⇧⌘Z 重做。等待时再点一次转圈或继续编辑就能取消，失败时保留原文。
+- 在“设置 → 提示词 → 优化结果”勾选“替换前在新窗口预览”，即可恢复对照、复制优化稿和手动替换。
+- Quick Capture and sticky notes now revise prompts in place. Use ⌘Z to undo and ⇧⌘Z to redo. Click the spinner or keep typing to cancel. To compare versions first, enable **Preview in a separate window before replacing** in Settings → Prompts.
+
 ## 1.9.1（本地构建，build 24，2026-12-28）
 
 - 星星能从口述中提炼目标和准确术语，按需补充与原意直接相关的核对方法。保留未决选择和授权范围。短请求可原样返回。见[对照样例与一手来源](docs/PROMPT_OPTIMIZATION.md)。

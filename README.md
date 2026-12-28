@@ -6,13 +6,14 @@
 
 [English](#english) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md)
 
-双轨记是一款 macOS 菜单栏速记工具。AI 还在跑上一个任务，你已经想到了下一条提示词。按 **⌃⇧Space** 记下来，钉成桌面便签，或存进 Obsidian。等准备好发给 AI 时，点一下星星整理措辞，再复制出去。
+双轨记是一款 macOS 菜单栏速记工具。AI 还在跑上一个任务，你已经想到了下一条提示词。按 **⌃⇧Space** 记下来，钉成桌面便签，或存进 Obsidian。等准备好发给 AI 时，点右上角的星星，直接在原窗口整理提示词，再复制出去。
 
 <p align="center">
-  <img src="docs/media/optimizer-quick-dark.png" width="480" alt="快捷输入框，右上角依次是优化提示词、复制全文、存盘和图钉">
+  <img src="docs/media/optimizer-draft-zh-Hans.png" width="480" alt="快捷输入框里的口述草稿，要求先排查 CSV 导出范围，暂不改代码。星星按钮在右上角。"><br>
+  <a href="#prompt-zh">看看这段口述整理后的样子 ↓</a>
 </p>
 
-> **[1.9.1 源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** 包含提示词优化、Markdown 待办、全文复制和便签原位恢复。[从源码构建](#build-mac)即可使用。
+> **[1.9.2 源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** 默认在原窗口优化提示词，按 **⌘Z** 即可还原。也支持 Markdown 待办、全文复制和便签原位恢复。[从源码构建](#build-mac)即可使用。
 >
 > **[下载 v1.6.0 安装包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip)** 可直接使用速记、便签和 Markdown 存盘，尚未包含上述新功能。
 
@@ -26,22 +27,35 @@
 
 “双轨”就是这两条同时进行的线。一条是正在推进的工作，一条是先记下、稍后处理的想法。
 
+<a name="prompt-zh"></a>
+
 ## 用星星整理提示词
 
-比如你口述了一段排查需求，想让 AI 先查原因，别急着改代码。点右上角的星星，预览里可以切换**原文**和**优化稿**，确认“先别改代码”这条限制还在。
+上面的草稿里有一句很重要的话，“先别动代码”。点一下星星，双轨记就会在原来的输入框或便签里整理全文。下面的示例把这条限制放在开头，再用 Markdown 分开写清现象和排查顺序。
 
 <p align="center">
-  <img src="docs/media/optimizer-preview-zh-Hans.png" width="540" alt="提示词预览示例，优化稿将 CSV 导出异常分成现象与排查顺序，并保留先不要改代码的要求"><br>
+  <img src="docs/media/optimizer-inline-zh-Hans.png" width="480" alt="原框优化示例，优化稿将 CSV 导出异常分成现象与排查顺序，并保留先不要改代码的要求"><br>
   <em>模拟回复示例，实际措辞由所选模型生成。</em>
 </p>
 
 1. **首次设置**　点快捷输入框或便签上的星星，进入 **设置 → 提示词**。选择 OpenAI、DeepSeek、Kimi、通义千问、智谱 GLM 或豆包，填入自己的 API Key，确认模型 ID，点 **保存并使用**。保存配置时不会发送请求。
 2. **整理全文**　回到原窗口点星星。即使只选中一小段，也会把**当前窗口的全文**和[编辑规则](src/Resources/PromptOptimizer.md)发给选定的服务商。模型的任务是改写提示词。简短请求可以保留原样，复杂请求可用 Markdown 梳理目标、约束和核对方法。
-3. **决定是否采用**　点 **复制优化稿** 就能粘贴给其他 AI，也可以点 **替换原文**，之后按 **⌘Z** 撤销。预览期间改动原文会阻止替换，优化稿仍可复制。
+3. **保留或撤销**　等待时点一下进度图标就能取消，继续打字也会取消并保留新输入。完成后可直接复制全文。按 **⌘Z** 还原原文，按 **⇧⌘Z** 重做。
+
+想先对照两个版本，可以在 **设置 → 提示词 → 优化结果** 勾选 **替换前在新窗口预览**，立即生效。在[预览窗口](docs/media/optimizer-preview-zh-Hans.png)可以切换原文和优化稿，单独复制优化稿，或确认后替换原文。
 
 日常速记、保存、便签和复制在本机完成，无需 API Key。密钥按服务商保存在这台 Mac 的钥匙串中。使用星星前请去掉敏感信息，API 费用与数据保留取决于服务商。Obsidian 同步和输入法的语音服务由它们各自控制。
 
-[设置截图](docs/media/optimizer-setup-zh-Hans.png) · [优化原则与改写实例](docs/PROMPT_OPTIMIZATION.md) · [隐私说明](SECURITY.md)
+<details>
+<summary>查看提示词设置和预览开关</summary>
+
+<p align="center">
+  <img src="docs/media/optimizer-setup-zh-Hans.png" width="560" alt="提示词设置。优化结果中的替换前在新窗口预览默认未勾选。">
+</p>
+
+</details>
+
+[优化原则与改写实例](docs/PROMPT_OPTIMIZATION.md) · [隐私说明](SECURITY.md)
 
 ## 快捷输入与桌面便签
 
@@ -69,7 +83,7 @@
 
 <a name="build-mac"></a>
 
-**使用 1.9.1 源码版**　准备好 clang、macOS 26 或更新的 SDK 和 Python 3。[下载当前源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)并解压，在项目根目录运行以下命令。更多细节见[构建说明](docs/DEVELOPMENT.md)。
+**从源码构建**　准备好 clang、macOS 26 或更新的 SDK 和 Python 3。[下载当前源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)并解压，在项目根目录运行以下命令。更多细节见[构建说明](docs/DEVELOPMENT.md)。
 
 ```sh
 ./build.sh
@@ -102,13 +116,14 @@ open /private/tmp/YinSu-build/2ndJot.app
 
 [简体中文](#chinese) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
-2ndJot is a macOS menu bar app for quick notes. When your AI coding tool is still working and you already have the next prompt in mind, press **Control + Shift + Space**. Pin the idea to your desktop or save it to Obsidian. When you’re ready, click the stars to polish the prompt and copy it into your AI tool.
+2ndJot is a macOS menu bar app for quick notes. When your AI coding tool is still working and you already have the next prompt in mind, press **Control + Shift + Space**. Pin the idea to your desktop or save it to Obsidian. When you’re ready, click the stars to polish the prompt in place, then copy it into your AI tool.
 
 <p align="center">
-  <img src="docs/media/optimizer-quick-light.png" width="480" alt="Quick Capture with buttons to polish a prompt, copy all text, save and pin">
+  <img src="docs/media/optimizer-draft-en.png" width="480" alt="Quick Capture with a dictated request to investigate a CSV export without changing the code. The stars are in the top right."><br>
+  <a href="#prompt-en">See how this draft reads after one click ↓</a>
 </p>
 
-> **[Source version 1.9.1](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** includes prompt editing, Markdown checklists, Copy All Text and improved sticky note positioning after restart. [Build it on your Mac](#build-en).
+> **[Source version 1.9.2](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** revises prompts in place by default. Press **⌘Z** to undo. It also includes Markdown checklists, Copy All Text and improved sticky note positioning after restart. [Build it on your Mac](#build-en).
 >
 > **[Download v1.6.0 for Mac](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip)** for quick capture, sticky notes and Markdown files. This download predates the features above.
 
@@ -122,22 +137,35 @@ That’s why I built 2ndJot. While the current task keeps running, I press a sho
 
 The Chinese name, 双轨记, refers to those two tracks. One is the work already underway. The other is for ideas I’ve set aside for later.
 
+<a name="prompt-en"></a>
+
 ## Polish a prompt
 
-Say you’ve dictated a bug report and want the AI to investigate before changing any code. Click the stars, then switch between **Original** and **Revised** to make sure the instruction to leave the code alone is still there.
+The draft above asks the AI to investigate a CSV export without changing any code. Click the stars to revise the text in the same window or sticky note. In this example, the revision puts that constraint first and uses Markdown to separate the symptoms from the requested steps.
 
 <p align="center">
-  <img src="docs/media/optimizer-preview-en.png" width="540" alt="Prompt preview showing a CSV export problem and the order of investigation, with the instruction to leave the code unchanged"><br>
+  <img src="docs/media/optimizer-inline-en.png" width="480" alt="Inline revision showing a CSV export problem and the order of investigation, with the instruction to leave the code unchanged"><br>
   <em>Simulated response. Your chosen model supplies the actual wording.</em>
 </p>
 
 1. **Set up a provider.** Click the stars in Quick Capture or a sticky note to open **Settings → Prompts**. Pick OpenAI, DeepSeek, Kimi, Qwen, GLM or Doubao. Enter your own API key, check the model ID and click **Save & Use**. Saving sends no request.
 2. **Polish the draft.** Back in the editor, click the stars to send **the entire current window’s text**, even with a selection, and the [editing rules](src/Resources/PromptOptimizer.md) to your provider. The rules ask the model to edit the prompt. Short requests can stay as written. Longer ones can use Markdown to clarify goals, constraints and how to check the result.
-3. **Choose what to keep.** Click **Copy Revision** to paste the result into another app or **Replace Original** to apply it. Press **⌘Z** to undo. If you edit the original during review, you can still copy the revision, but replacement is disabled while the texts differ.
+3. **Keep or undo the revision.** Click the spinner to cancel. Editing the draft while you wait also cancels the revision and keeps your changes. Once the revision appears, copy all text, press **⌘Z** to undo or **⇧⌘Z** to redo.
+
+To compare both versions first, go to **Settings → Prompts → Revised prompt** and select **Preview in a separate window before replacing**. The change takes effect immediately. In the [preview window](docs/media/optimizer-preview-en.png), you can switch between versions, copy the revision or replace the original.
 
 Capturing, saving and copying notes work locally without an API key. Keys are stored separately in this Mac’s Keychain. Remove sensitive information before clicking the stars. Your provider handles API billing and data retention. Obsidian manages its own sync, and your input method handles any dictation service it provides.
 
-[Settings screenshot](docs/media/optimizer-setup-en.png) · [Editing principles and examples in Chinese](docs/PROMPT_OPTIMIZATION.md) · [Privacy](SECURITY.md)
+<details>
+<summary>View prompt settings and the preview option</summary>
+
+<p align="center">
+  <img src="docs/media/optimizer-setup-en.png" width="560" alt="Prompt settings with Preview in a separate window before replacing unchecked by default.">
+</p>
+
+</details>
+
+[Editing principles and examples in Chinese](docs/PROMPT_OPTIMIZATION.md) · [Privacy](SECURITY.md)
 
 ## Quick Capture and desktop sticky notes
 
@@ -165,7 +193,7 @@ Both editors style headings, bold, italics, strikethrough, code, quotes, lists a
 
 <a name="build-en"></a>
 
-**Build 1.9.1 from source** with clang, a macOS 26 or newer SDK and Python 3. [Download the current source](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip), unzip it and run these commands in the project directory. See the [build instructions](docs/DEVELOPMENT.md) for details.
+**Build from source** with clang, a macOS 26 or newer SDK and Python 3. [Download the current source](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip), unzip it and run these commands in the project directory. See the [build instructions](docs/DEVELOPMENT.md) for details.
 
 ```sh
 ./build.sh

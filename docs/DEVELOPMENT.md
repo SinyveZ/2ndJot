@@ -28,7 +28,7 @@ App-owned text switches immediately through **Settings → General → App langu
 
 ## 双语资源
 
-`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 254 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录、提示词编辑规则和 MIT 许可复制进应用后签名。
+`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 261 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录、提示词编辑规则和 MIT 许可复制进应用后签名。
 
 默认 `system` 跟随系统偏好，在所支持语言中匹配，缺失翻译时回退到英文。“设置 → 通用 → 界面语言”提供跟随系统、简体中文、English；`uiLanguage` 可取 `system`、`zh-Hans`、`en`。菜单、设置、提示和错误即时更新，正文、自定义提示、快捷键、库路径和两组玻璃设置保持原样。
 
@@ -58,7 +58,7 @@ App-owned text switches immediately through **Settings → General → App langu
 
 ## 星星与提示词优化
 
-[调研与示例](PROMPT_OPTIMIZATION.md)记录依据。[实际规则](../src/Resources/PromptOptimizer.md)作为单个文件随应用签名，每次请求原样读取。应用不在线下载规则。修改后需重建。测试时在两个编辑器分别点击星星，比较原文与优化稿，检查复制、替换、撤销、取消和在等待时继续编辑。
+[调研与示例](PROMPT_OPTIMIZATION.md)记录依据。[实际规则](../src/Resources/PromptOptimizer.md)作为单个文件随应用签名，每次请求原样读取。应用不在线下载规则。修改后需重建。测试时在两个编辑器分别点星星，检查原框优化、撤销、重做、取消、自动保存和等待时继续编辑。再启用独立预览，检查对照、复制与手动替换。
 
 | 服务商及文档 | 预填模型 ID | 固定 HTTPS 主机 | 预填模型的参数 |
 | --- | --- | --- | --- |
@@ -72,8 +72,8 @@ App-owned text switches immediately through **Settings → General → App langu
 预填值用于起步，服务商可能调整模型名称或权限。可在“设置 → 提示词”切换到该账号可用的文本模型，豆包也可填写接入点 ID。自定义 ID 只改变请求体中的模型名，省略专用思考参数。模型须支持对应接口和非流式文本输出。
 
 - `YSOptimizerAPI.h` 使用固定的官方接口。OpenAI [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) 使用 `instructions` 与 `input`，显式设置 `store=false`。其余使用 Chat Completions 的单条 system 和单条 user 消息。没有工具定义或此前的聊天记录。一次性会话禁用缓存、凭据存储、Cookie 和重定向，接收上限 4 MiB，拒绝被截断、拒答或无法解析的返回值。取消、失败或关闭预览不会替换原文。服务商可能已接收请求并计费。
-- `YSOptimizerSettings.h` 仅保存启用的服务商 ID 和各自的模型 ID。`YSOptimizerKeys.h` 使用 Security.framework 的 SecItem 接口，以服务商 ID 区分钥匙串条目，在串行队列中读写。构建为 ad-hoc 签名，升级后系统可能再次询问授权，参见 [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)。避免记录请求、密钥、错误响应体或真实草稿。
-- `YSOptimizerPanel.h` 为每份原稿保留独立快照。预览显示完整 Markdown 标记。替换前再次检查当前编辑器、组字和关闭确认状态，复用 TextKit 的替换和撤销。仅复制不会修改正文。
+- `YSOptimizerSettings.h` 保存启用的服务商 ID、各自的模型 ID 和预览偏好。`optimizerPreviewBeforeReplacing` 默认为假，勾选即保存，与密钥操作独立。`YSOptimizerKeys.h` 使用 Security.framework 的 SecItem 接口，以服务商 ID 区分钥匙串条目，在串行队列中读写。构建为 ad-hoc 签名，升级后系统可能再次询问授权，参见 [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)。避免记录请求、密钥、错误响应体或真实草稿。
+- `YSOptimizerPanel.h` 为两种模式共用 [TextKit 全文替换](https://developer.apple.com/documentation/appkit/nstextinputclient/inserttext(_:replacementrange:))，用 [breakUndoCoalescing](https://developer.apple.com/documentation/appkit/nstextview/breakundocoalescing()) 将替换与前后输入分开。默认在原框应用结果，发出和写回前检查当前原稿、窗口、组字和关闭确认状态。原稿变化、清稿、关闭或取消时，尚未返回的钥匙串回调和网络回复均失效。可选预览模式保留独立快照和完整 Markdown 标记，复制优化稿不会改动正文。
 - `--optimizer-check` 使用内存密钥、独立剪贴板、模拟响应和隔离应用，不发外网请求。两次 `--sticky-placement-check` 共用临时便签文件，分进程检查重启和离屏恢复。普通运行身份拒绝这些检查。真实模型的授权、计费和改写质量需要另外验证。
 
 ## 隔离自检
@@ -130,10 +130,10 @@ UI 自检仅验证部分窗口与布局状态，不能证明液态玻璃的实�
 
 ## 发行
 
-`./release.sh` 在 `dist/` 生成 `2ndJot-1.9.1-arm64.zip`、`2ndJot-1.9.1-source.zip` 和 `2ndJot-1.9.1-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
+`./release.sh` 在 `dist/` 生成 `2ndJot-1.9.2-arm64.zip`、`2ndJot-1.9.2-source.zip` 和 `2ndJot-1.9.2-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
 
 测试和打包使用 Python 3。ZIP 由 `tools/zip-release.py` 写入 UTF-8 文件名标记并保留 Unix 可执行权限；构建时将 MIT 全文放入应用的 `Contents/Resources/LICENSE` 后再签名。
 
 源码 ZIP 解压后应能直接运行 `./build.sh`。`./tools/prepare-public.sh` 另外生成 `.launch-work/` 下的干净目录，不包含旧 Git 历史与 dist，也不会上传或建库。物理应用包名为 `2ndJot.app`，应用内中文为“双轨记”、英文为“2ndJot”；可执行文件仍为 `YinSu`，设置域仍为 `com.sinyve.YinSu`，便签目录仍为 `~/Library/Application Support/YinSu`。更名不迁移或重命名用户笔记。
 
-版本在 `src/Info.plist`，当前 1.9.1 / build 24。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。
+版本在 `src/Info.plist`，当前 1.9.2 / build 25。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。

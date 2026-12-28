@@ -1,4 +1,22 @@
-// The preview belongs to one editor. No request can apply a response by itself.
+// Keep the spinner inside the star's existing click target so another click can cancel.
+@interface YSOptimizerProgress : NSProgressIndicator
+@end
+@implementation YSOptimizerProgress
+- (NSView *)hitTest:(NSPoint)point { return nil; }
+@end
+
+static BOOL YSOptimizerCanReplace(YSMarkdownTextView *editor, NSString *original) {
+    return editor.window.isVisible && !editor.window.attachedSheet && editor.isEditable &&
+        !editor.hasMarkedText && [editor.string isEqualToString:original];
+}
+
+static void YSReplacePrompt(YSMarkdownTextView *editor, NSString *result) {
+    // Native text editing keeps Markdown, autosave and one-step undo in sync in both editors.
+    [editor breakUndoCoalescing];
+    [editor insertText:result replacementRange:NSMakeRange(0,editor.string.length)];
+    [editor breakUndoCoalescing];
+}
+
 static NSString *YSOptimizerProblem(NSString *code) {
     if ([code isEqual:@"key"]) return YSL(@"无法读取密钥，请检查钥匙串授权或重新填写 API Key。");
     if ([code isEqual:@"auth"]) return YSL(@"服务商拒绝了请求，请检查 API Key 和模型权限。");
@@ -155,26 +173,18 @@ static NSString *YSOptimizerProblem(NSString *code) {
     [self.progress startAnimation:nil];
     [self makeKeyAndOrderFront:nil];
     __weak typeof(self) weakSelf = self;
-    [YSOptimizerKeys readAccount:identifier completion:^(NSString *key, OSStatus status) {
+    self.request = [YSOptimizerRequest new];
+    [self.request startAccount:identifier model:model text:self.original canSend:nil completion:^(NSString *result, NSString *code) {
         YSOptimizerPanel *panel = weakSelf;
         if (!panel || !panel.editor) return;
-        if (status != errSecSuccess || !key.length) {
-            [panel showProblem:@"key"];
-            return;
-        }
-        panel.request = [YSOptimizerRequest new];
-        [panel.request startProvider:identifier model:model key:key text:panel.original completion:^(NSString *result, NSString *code) {
-            YSOptimizerPanel *current = weakSelf;
-            if (!current || !current.editor) return;
-            [current.progress stopAnimation:nil];
-            if (!result.length || code) { [current showProblem:code]; return; }
-            current.result = result;
-            current.versions.enabled = YES;
-            current.versions.selectedSegment = 1;
-            [current showVersion:nil];
-            current.resultCopyButton.enabled = YES;
-            [current sourceChanged:nil];
-        }];
+        [panel.progress stopAnimation:nil];
+        if (!result.length || code) { [panel showProblem:code]; return; }
+        panel.result = result;
+        panel.versions.enabled = YES;
+        panel.versions.selectedSegment = 1;
+        [panel showVersion:nil];
+        panel.resultCopyButton.enabled = YES;
+        [panel sourceChanged:nil];
     }];
 }
 
@@ -189,18 +199,16 @@ static NSString *YSOptimizerProblem(NSString *code) {
 
 - (void)useResult:(id)sender {
     YSMarkdownTextView *view = self.editor;
-    if (!self.result.length || !view.window.isVisible || view.hasMarkedText || ![view.string isEqualToString:self.original]) {
-        [self sourceChanged:nil];
-        return;
-    }
     if (view.window.attachedSheet) {
         [view.window.attachedSheet makeKeyAndOrderFront:nil];
         return;
     }
+    if (!self.result.length || !YSOptimizerCanReplace(view, self.original) || [self.result isEqual:self.original]) {
+        [self sourceChanged:nil];
+        return;
+    }
     self.focusEditor(view);
-    [view breakUndoCoalescing];
-    [view insertText:self.result replacementRange:NSMakeRange(0,view.string.length)];
-    [view breakUndoCoalescing];
+    YSReplacePrompt(view, self.result);
     [self close];
 }
 

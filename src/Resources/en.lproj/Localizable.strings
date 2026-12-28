@@ -236,6 +236,10 @@
 "请核对原意。替换后可按 ⌘Z 撤销。" = "Review before replacing. Press ⌘Z to undo.";
 "模型保留了原文。" = "The model kept your original.";
 "正在优化，原文保持不变…" = "Revising your prompt…";
+"正在优化，点按取消" = "Revising… Click to cancel";
+"已优化，按 ⌘Z 撤销" = "Revised. Press ⌘Z to undo";
+"已取消优化" = "Revision canceled";
+"原文已变动，未替换。" = "Text changed. Revision skipped.";
 "无法读取密钥，请检查钥匙串授权或重新填写 API Key。" = "Can’t read your key. Check Keychain access or enter the key again.";
 "已复制" = "Copied";
 "通义千问（百炼北京）" = "Qwen (Bailian, Beijing)";
@@ -247,7 +251,10 @@
 "保存并使用" = "Save & Use";
 "删除密钥…" = "Delete Key…";
 "提示词优化" = "Prompt optimization";
-"点输入框或便签上的星星，将当前窗口的全文和优化规则发给所选服务商。模型只改写提示词。你可以预览、复制或替换原文。" = "Click the stars in either editor to send its full text and the editing rules to your provider. Review the revised prompt, then copy it or replace the original.";
+"点输入框或便签上的星星，会将当前窗口的全文和优化规则发给所选服务商。模型只改写提示词。" = "Click the stars in either editor to send its full text and the editing rules to your provider. The model only rewrites your prompt.";
+"优化结果" = "Revised prompt";
+"替换前在新窗口预览" = "Preview in a separate window before replacing";
+"默认直接在原窗口替换全文，按 ⌘Z 可撤销。开启预览后，可以对照原文，再决定复制优化稿或替换原文。" = "By default, the revision replaces all text in the same window. Press ⌘Z to undo. Turn on preview to compare both versions, then copy the revision or replace the original.";
 "隐私与费用" = "Privacy and billing";
 "密钥按服务商保存在这台 Mac 的钥匙串中。保存配置不会发送请求。" = "Keys are saved separately for each provider in this Mac’s Keychain. Saving doesn’t send a request.";
 "API 由服务商按你的账户计费，数据保留规则以服务商为准。发送前请移除敏感信息。" = "Your provider handles API billing and data retention. Remove sensitive information before sending.";
