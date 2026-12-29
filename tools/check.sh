@@ -37,6 +37,8 @@ checks = [
     (['--pin-check', '--reduce-pin-motion'], ['pinGeometry=1 pinDragTarget=1 pinMotionRespected=1 pinAnimationSettled=1 pinMotionSample=1 pinContentPreserved=1 pinTransitionAnchor=1 centralPinAbsent=1']),
     (['--save-button-check'], ['saveButtonWrites=1 pinDoesNotWriteMarkdown=1 stickyCloseAsks=1 stickyCloseSaves=1 saveButtonRetryNoDuplicate=1']),
     (['--optimizer-check'], ['optimizerAPIs=1', 'optimizerSetup=1 optimizerScopedKey=1',
+                             'optimizerEffortEncoding=1', 'optimizerEffortFailedSave=1',
+                             'optimizerEffortMenu=1 optimizerEffortSaved=1 optimizerEffortRestored=1',
                              'inlineQuick=1 inlineUndo=1 inlineRedo=1',
                              'inlineCancel=1 inlineEdit=1 inlineClear=1 inlineSame=1 inlineFailure=1',
                              'inlineInFlight=1',

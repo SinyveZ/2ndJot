@@ -38,9 +38,11 @@
   <em>模拟回复示例，实际措辞由所选模型生成。</em>
 </p>
 
-1. **首次设置**　点快捷输入框或便签上的星星，进入 **设置 → 提示词**。选择 OpenAI、DeepSeek、Kimi、通义千问、智谱 GLM 或豆包，填入自己的 API Key，确认模型 ID，点 **保存并使用**。保存配置时不会发送请求。
+1. **首次设置**　点快捷输入框或便签上的星星，进入 **设置 → 提示词**。选择 OpenAI、DeepSeek、Kimi、通义千问、智谱 GLM 或豆包，填入自己的 API Key，确认模型 ID 和思考等级，点 **保存并使用**。保存配置时不会发送请求。
 2. **整理全文**　回到原窗口点星星。即使只选中一小段，也会把**当前窗口的全文**和[编辑规则](src/Resources/PromptOptimizer.md)发给选定的服务商。模型的任务是改写提示词。简短请求可以保留原样，复杂请求可用 Markdown 梳理目标、约束和核对方法。
 3. **保留或撤销**　等待时点一下进度图标就能取消，继续打字也会取消并保留新输入。完成后可直接复制全文。按 **⌘Z** 还原原文，按 **⇧⌘Z** 重做。
+
+从 1.9.3 起，**思考等级**随模型 ID 变化。支持低档的模型初次选低。双轨记按服务商和模型分别保存选择，切回来会恢复上次保存的档位。无法识别的 ID 使用模型默认设置。
 
 想先对照两个版本，可以在 **设置 → 提示词 → 优化结果** 勾选 **替换前在新窗口预览**，立即生效。在[预览窗口](docs/media/optimizer-preview-zh-Hans.png)可以切换原文和优化稿，单独复制优化稿，或确认后替换原文。
 
@@ -50,7 +52,7 @@
 <summary>查看提示词设置和预览开关</summary>
 
 <p align="center">
-  <img src="docs/media/optimizer-setup-zh-Hans.png" width="560" alt="提示词设置。优化结果中的替换前在新窗口预览默认未勾选。">
+  <img src="docs/media/optimizer-effort-zh-Hans.png" width="560" alt="提示词设置。优化结果中的替换前在新窗口预览默认未勾选。">
 </p>
 
 </details>
@@ -148,9 +150,11 @@ The draft above asks the AI to investigate a CSV export without changing any cod
   <em>Simulated response. Your chosen model supplies the actual wording.</em>
 </p>
 
-1. **Set up a provider.** Click the stars in Quick Capture or a sticky note to open **Settings → Prompts**. Pick OpenAI, DeepSeek, Kimi, Qwen, GLM or Doubao. Enter your own API key, check the model ID and click **Save & Use**. Saving sends no request.
+1. **Set up a provider.** Click the stars in Quick Capture or a sticky note to open **Settings → Prompts**. Pick OpenAI, DeepSeek, Kimi, Qwen, GLM or Doubao. Enter your own API key, check the model ID and reasoning level, then click **Save & Use**. Saving sends no request.
 2. **Polish the draft.** Back in the editor, click the stars to send **the entire current window’s text**, even with a selection, and the [editing rules](src/Resources/PromptOptimizer.md) to your provider. The rules ask the model to edit the prompt. Short requests can stay as written. Longer ones can use Markdown to clarify goals, constraints and how to check the result.
 3. **Keep or undo the revision.** Click the spinner to cancel. Editing the draft while you wait also cancels the revision and keeps your changes. Once the revision appears, copy all text, press **⌘Z** to undo or **⇧⌘Z** to redo.
+
+In 1.9.3 and later, the **Reasoning** menu updates as you edit the model ID. It starts at Low when available. Each provider and model pair remembers its own setting. Unrecognized IDs use the model default.
 
 To compare both versions first, go to **Settings → Prompts → Revised prompt** and select **Preview in a separate window before replacing**. The change takes effect immediately. In the [preview window](docs/media/optimizer-preview-en.png), you can switch between versions, copy the revision or replace the original.
 
@@ -160,7 +164,7 @@ Capturing, saving and copying notes work locally without an API key. Keys are st
 <summary>View prompt settings and the preview option</summary>
 
 <p align="center">
-  <img src="docs/media/optimizer-setup-en.png" width="560" alt="Prompt settings with Preview in a separate window before replacing unchecked by default.">
+  <img src="docs/media/optimizer-effort-en.png" width="560" alt="Prompt settings with Preview in a separate window before replacing unchecked by default.">
 </p>
 
 </details>

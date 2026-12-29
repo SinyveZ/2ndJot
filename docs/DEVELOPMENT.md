@@ -28,7 +28,7 @@ App-owned text switches immediately through **Settings → General → App langu
 
 ## 双语资源
 
-`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 261 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录、提示词编辑规则和 MIT 许可复制进应用后签名。
+`src/YSLocalization.h` 负责语言选择与回退；`src/Resources/en.lproj/` 和 `zh-Hans.lproj/` 各含 272 条 `Localizable.strings` 应用文字及本地化应用名称 `InfoPlist.strings`。构建将两个语言目录、提示词编辑规则和 MIT 许可复制进应用后签名。
 
 默认 `system` 跟随系统偏好，在所支持语言中匹配，缺失翻译时回退到英文。“设置 → 通用 → 界面语言”提供跟随系统、简体中文、English；`uiLanguage` 可取 `system`、`zh-Hans`、`en`。菜单、设置、提示和错误即时更新，正文、自定义提示、快捷键、库路径和两组玻璃设置保持原样。
 
@@ -60,19 +60,24 @@ App-owned text switches immediately through **Settings → General → App langu
 
 [调研与示例](PROMPT_OPTIMIZATION.md)记录依据。[实际规则](../src/Resources/PromptOptimizer.md)作为单个文件随应用签名，每次请求原样读取。应用不在线下载规则。修改后需重建。测试时在两个编辑器分别点星星，检查原框优化、撤销、重做、取消、自动保存和等待时继续编辑。再启用独立预览，检查对照、复制与手动替换。
 
-| 服务商及文档 | 预填模型 ID | 固定 HTTPS 主机 | 预填模型的参数 |
-| --- | --- | --- | --- |
-| [OpenAI](https://developers.openai.com/api/docs/models/gpt-6-luna) | `gpt-6-luna` | `api.openai.com` | `reasoning.effort=low` |
-| [DeepSeek](https://api-docs.deepseek.com/zh-cn/) | `deepseek-flash` | `api.deepseek.com` | `thinking.type=disabled` |
-| [Kimi 中国内地](https://platform.kimi.com/docs/api/chat) | `kimi-k3.1-pro` | `api.moonshot.cn` | `reasoning_effort=low` |
-| [通义千问，百炼北京](https://help.aliyun.com/zh/model-studio/base-url) | `qwen-plus` | `dashscope.aliyuncs.com` | 服务商默认 |
-| [智谱 GLM](https://docs.bigmodel.cn/api-reference/%E6%A8%A1%E5%9E%8B-api/%E5%AF%B9%E8%AF%9D%E8%A1%A5%E5%85%A8) | `glm-5.3-flash` | `open.bigmodel.cn` | `reasoning_effort=low` |
-| [豆包，火山方舟北京](https://docs.volcengine.com/docs/ark/chat-api?lang=zh) | `doubao-seed-2-2-turbo-261215` | `ark.cn-beijing.volces.com` | `thinking.type=disabled` |
+### 思考等级
 
-预填值用于起步，服务商可能调整模型名称或权限。可在“设置 → 提示词”切换到该账号可用的文本模型，豆包也可填写接入点 ID。自定义 ID 只改变请求体中的模型名，省略专用思考参数。模型须支持对应接口和非流式文本输出。
+[YSOptimizerEffort.h](../src/YSOptimizerEffort.h) 按服务商和完整模型 ID 匹配本地档位，供设置页和请求共用。编辑 ID 时立即刷新菜单，点“保存并使用”并成功写入或读回密钥后，按 `optimizerEffort.<服务商>.<模型 ID>` 记住选择。旧配置没有记录时优先用低，没有低则选菜单中最低可用选项。只有开关的型号初始关闭。选择“模型默认”会记住这个选择，发请求时省略思考参数。未知 ID 或自定义接入点只显示“模型默认”。没有联网探测。
+
+| 服务商及文档 | 模型 ID | 固定 HTTPS 主机 | 可选档位 | 首次请求 |
+| --- | --- | --- | --- | --- |
+| [OpenAI](https://developers.openai.com/api/docs/guides/deployment-checklist) | `gpt-6-luna`（预填） | `api.openai.com` | 关闭、低、中、高、超高、最高 | `reasoning.effort=low` |
+| [OpenAI](https://developers.openai.com/api/docs/guides/reasoning) | `gpt-6.3-astra`、`gpt-6.2-astra`、`gpt-6.2-sol` | `api.openai.com` | 低、中、高、超高、最高 | `reasoning.effort=low` |
+| [DeepSeek](https://api-docs.deepseek.com/zh-cn/api/create-chat-completion/) | `deepseek-flash` | `api.deepseek.com` | 关闭、低、高、最高 | `reasoning_effort=low` |
+| [Kimi 中国内地](https://platform.kimi.com/docs/api/chat) | `kimi-k3.1-pro` | `api.moonshot.cn` | 低、高、最高 | `reasoning_effort=low` |
+| [通义千问，百炼北京](https://help.aliyun.com/zh/model-studio/deep-thinking) | `qwen-plus` | `dashscope.aliyuncs.com` | 关闭、开启 | `enable_thinking=false` |
+| [智谱 GLM](https://docs.bigmodel.cn/cn/guide/capabilities/thinking) | `glm-5.3-flash` | `open.bigmodel.cn` | 低、高、最高 | `reasoning_effort=low` |
+| [豆包，火山方舟北京](https://docs.volcengine.com/docs/ark/deep-thinking?lang=zh) | `doubao-seed-2-2-turbo-261215` | `ark.cn-beijing.volces.com` | 关闭、低、高、最高 | `reasoning_effort=low` |
+
+切换到其他型号时，参照[百炼分档与别名映射](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions)、[OpenAI 型号页](https://developers.openai.com/api/docs/models)与上表文档，只列实际生效的档位。请用账号已开通、支持非流式文本输出的模型。豆包也可填接入点 ID。新增型号要检查 `YSOptimizerAPIChecks.h` 中的档位和字段断言，避免多传一个优先级更高的思考开关。
 
 - `YSOptimizerAPI.h` 使用固定的官方接口。OpenAI [Responses](https://developers.openai.com/api/reference/resources/responses/methods/create) 使用 `instructions` 与 `input`，显式设置 `store=false`。其余使用 Chat Completions 的单条 system 和单条 user 消息。没有工具定义或此前的聊天记录。一次性会话禁用缓存、凭据存储、Cookie 和重定向，接收上限 4 MiB，拒绝被截断、拒答或无法解析的返回值。取消、失败或关闭预览不会替换原文。服务商可能已接收请求并计费。
-- `YSOptimizerSettings.h` 保存启用的服务商 ID、各自的模型 ID 和预览偏好。`optimizerPreviewBeforeReplacing` 默认为假，勾选即保存，与密钥操作独立。`YSOptimizerKeys.h` 使用 Security.framework 的 SecItem 接口，以服务商 ID 区分钥匙串条目，在串行队列中读写。构建为 ad-hoc 签名，升级后系统可能再次询问授权，参见 [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)。避免记录请求、密钥、错误响应体或真实草稿。
+- `YSOptimizerSettings.h` 保存启用的服务商 ID、各自的模型 ID、每个模型的思考等级和预览偏好。`optimizerPreviewBeforeReplacing` 默认为假，勾选即保存，与密钥操作独立。`YSOptimizerKeys.h` 使用 Security.framework 的 SecItem 接口，以服务商 ID 区分钥匙串条目，在串行队列中读写。构建为 ad-hoc 签名，升级后系统可能再次询问授权，参见 [Apple TN3137](https://developer.apple.com/documentation/technotes/tn3137-on-mac-keychains)。避免记录请求、密钥、错误响应体或真实草稿。
 - `YSOptimizerPanel.h` 为两种模式共用 [TextKit 全文替换](https://developer.apple.com/documentation/appkit/nstextinputclient/inserttext(_:replacementrange:))，用 [breakUndoCoalescing](https://developer.apple.com/documentation/appkit/nstextview/breakundocoalescing()) 将替换与前后输入分开。默认在原框应用结果，发出和写回前检查当前原稿、窗口、组字和关闭确认状态。原稿变化、清稿、关闭或取消时，尚未返回的钥匙串回调和网络回复均失效。可选预览模式保留独立快照和完整 Markdown 标记，复制优化稿不会改动正文。
 - `--optimizer-check` 使用内存密钥、独立剪贴板、模拟响应和隔离应用，不发外网请求。两次 `--sticky-placement-check` 共用临时便签文件，分进程检查重启和离屏恢复。普通运行身份拒绝这些检查。真实模型的授权、计费和改写质量需要另外验证。
 
@@ -130,10 +135,10 @@ UI 自检仅验证部分窗口与布局状态，不能证明液态玻璃的实�
 
 ## 发行
 
-`./release.sh` 在 `dist/` 生成 `2ndJot-1.9.2-arm64.zip`、`2ndJot-1.9.2-source.zip` 和 `2ndJot-1.9.2-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
+`./release.sh` 在 `dist/` 生成 `2ndJot-1.9.3-arm64.zip`、`2ndJot-1.9.3-source.zip` 和 `2ndJot-1.9.3-SHA256SUMS.txt`（应用架构后缀来自构建主机）。源码解压根为 `2ndJot-source`，保留 `src/Resources/`；白名单不包含 `.git`、历史发行物、本地设计探索或真实笔记。打包不等于公开发布。
 
 测试和打包使用 Python 3。ZIP 由 `tools/zip-release.py` 写入 UTF-8 文件名标记并保留 Unix 可执行权限；构建时将 MIT 全文放入应用的 `Contents/Resources/LICENSE` 后再签名。
 
 源码 ZIP 解压后应能直接运行 `./build.sh`。`./tools/prepare-public.sh` 另外生成 `.launch-work/` 下的干净目录，不包含旧 Git 历史与 dist，也不会上传或建库。物理应用包名为 `2ndJot.app`，应用内中文为“双轨记”、英文为“2ndJot”；可执行文件仍为 `YinSu`，设置域仍为 `com.sinyve.YinSu`，便签目录仍为 `~/Library/Application Support/YinSu`。更名不迁移或重命名用户笔记。
 
-版本在 `src/Info.plist`，当前 1.9.2 / build 25。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。
+版本在 `src/Info.plist`，当前 1.9.3 / build 26。对外发布前更新 CHANGELOG、验证记录、双语截图与审阅材料，重新生成源码包及校验值，取得单独的公开授权后再发布。

@@ -1,5 +1,10 @@
 # Changelog · 更新日志
 
+## 1.9.3（本地构建，build 26，2026-12-29）
+
+- 在“设置 → 提示词”按模型选择思考等级。支持低档的模型默认选低，点“保存并使用”后分别记住。DeepSeek 和豆包的预填模型从关闭思考改为低档，仍可手动关闭。未识别的模型 ID 使用服务商默认设置。
+- Settings → Prompts now remembers the reasoning level for each provider and model. Low is the initial setting where supported, including the suggested DeepSeek and Doubao models that previously had thinking off. Unrecognized model IDs use the provider default.
+
 ## 1.9.2（源码版，build 25，2026-12-28）
 
 - 快捷输入框和便签默认在原窗口优化全文。按一次 ⌘Z 撤销，按 ⇧⌘Z 重做。等待时再点一次转圈或继续编辑就能取消，失败时保留原文。

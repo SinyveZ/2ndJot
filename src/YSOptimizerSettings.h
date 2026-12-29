@@ -33,9 +33,23 @@ static NSString *YSTrimmedInput(NSString *text) {
     return [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
 }
 
-@interface YSOptimizerSettings : NSObject
+static NSString *YSEffortTitle(NSString *level) {
+    if ([level isEqual:@"none"]) return YSL(@"关闭思考");
+    if ([level isEqual:@"on"]) return YSL(@"开启思考");
+    if ([level isEqual:@"low"]) return YSL(@"低");
+    if ([level isEqual:@"medium"]) return YSL(@"中");
+    if ([level isEqual:@"high"]) return YSL(@"高");
+    if ([level isEqual:@"xhigh"]) return YSL(@"超高");
+    if ([level isEqual:@"max"]) return YSL(@"最高");
+    return YSL(@"模型默认");
+}
+
+@interface YSOptimizerSettings : NSObject <NSTextFieldDelegate>
 @property (strong) NSPopUpButton *providers;
 @property (strong) NSTextField *model;
+@property (strong) NSPopUpButton *effort;
+@property (strong) NSTextField *effortHint;
+@property (copy) NSString *effortModel;
 @property (strong) NSSecureTextField *secret;
 @property (strong) NSTextField *endpoint;
 @property (strong) NSTextField *status;
@@ -60,6 +74,11 @@ static NSString *YSTrimmedInput(NSString *text) {
     self.providers.action = @selector(providerChanged:);
     [self.providers setAccessibilityLabel:YSL(@"服务商")];
     self.model = [NSTextField textFieldWithString:@""];
+    self.model.delegate = self;
+    self.effort = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    [self.effort setAccessibilityLabel:YSL(@"思考等级")];
+    self.effortHint = YSHelp(@"");
+    NSView *effortRow = YSStack(@[self.effort,self.effortHint], NSUserInterfaceLayoutOrientationHorizontal, 10);
     self.secret = [[NSSecureTextField alloc] initWithFrame:NSZeroRect];
     for (NSTextField *field in @[self.model,self.secret]) {
         field.cell.usesSingleLineMode = YES;
@@ -77,10 +96,13 @@ static NSString *YSTrimmedInput(NSString *text) {
         target:self action:@selector(previewChanged:)];
     self.previewBeforeReplacing.state = YSOptimizerUsesPreview() ? NSControlStateValueOn : NSControlStateValueOff;
     [self loadSelection];
-    return @[YSSection(YSL(@"提示词优化"), @[
+    NSView *configuration = YSSection(YSL(@"提示词优化"), @[
         YSHelp(YSL(@"点输入框或便签上的星星，会将当前窗口的全文和优化规则发给所选服务商。模型只改写提示词。")),
         YSRow(YSL(@"服务商"),self.providers), YSRow(YSL(@"模型 ID"),self.model),
-        YSRow(@"API Key",self.secret), self.endpoint, actions, self.status]),
+        YSRow(YSL(@"思考等级"),effortRow),
+        YSRow(@"API Key",self.secret), self.endpoint, actions, self.status]);
+    [self.effort.widthAnchor constraintEqualToAnchor:self.providers.widthAnchor].active = YES;
+    return @[configuration,
         YSSection(YSL(@"优化结果"), @[self.previewBeforeReplacing,
         YSHelp(YSL(@"默认直接在原窗口替换全文，按 ⌘Z 可撤销。开启预览后，可以对照原文，再决定复制优化稿或替换原文。"))]),
         YSSection(YSL(@"隐私与费用"), @[
@@ -93,12 +115,33 @@ static NSString *YSTrimmedInput(NSString *text) {
     if (self.configurationChanged) self.configurationChanged();
 }
 
+- (void)reloadEffort {
+    NSString *provider = self.providers.selectedItem.representedObject;
+    self.effortModel = YSTrimmedInput(self.model.stringValue);
+    NSArray *levels = YSEffortLevels(provider, self.effortModel);
+    NSString *selected = YSConfiguredEffort(provider, self.effortModel);
+    [self.effort removeAllItems];
+    for (NSString *level in [levels arrayByAddingObject:@"default"]) {
+        [self.effort addItemWithTitle:YSEffortTitle(level)];
+        self.effort.lastItem.representedObject = level;
+        if ([level isEqual:selected]) [self.effort selectItem:self.effort.lastItem];
+    }
+    self.effort.enabled = self.save.enabled && levels.count > 0;
+    self.effortHint.stringValue = levels.count ? YSL(@"按模型分别保存") : YSL(@"未识别此模型的可选等级");
+}
+
+- (void)controlTextDidChange:(NSNotification *)notification {
+    if (notification.object == self.model && ![self.effortModel isEqual:YSTrimmedInput(self.model.stringValue)])
+        [self reloadEffort];
+}
+
 - (void)loadSelection {
     NSString *identifier = self.providers.selectedItem.representedObject;
     NSDictionary *provider = YSProviderForID(identifier);
     NSString *model = YSConfiguredModel(identifier);
     self.model.stringValue = model ?: provider[@"model"];
     self.model.placeholderString = provider[@"model"];
+    [self reloadEffort];
     self.model.toolTip = [identifier isEqual:@"doubao"] ? YSL(@"可填模型 ID 或已开通的接入点 ID") : nil;
     self.secret.stringValue = @"";
     self.secret.placeholderString = model.length ? YSL(@"留空沿用已保存的密钥") : YSL(@"输入此服务商的 API Key");
@@ -106,8 +149,12 @@ static NSString *YSTrimmedInput(NSString *text) {
     self.remove.enabled = model.length > 0;
     self.status.textColor = NSColor.secondaryLabelColor;
     NSDictionary *active = YSActiveProvider();
-    self.status.stringValue = active ? [NSString stringWithFormat:YSL(@"当前使用 %@ · %@"),
-        YSProviderName(active), YSConfiguredModel(active[@"id"])] : YSL(@"尚未启用。填写密钥后点“保存并使用”。");
+    if (active) {
+        NSString *activeModel = YSConfiguredModel(active[@"id"]);
+        NSString *level = YSConfiguredEffort(active[@"id"], activeModel);
+        self.status.stringValue = [NSString stringWithFormat:YSL(@"当前使用 %@ · %@ · %@"),
+            YSProviderName(active), activeModel, YSEffortTitle(level)];
+    } else self.status.stringValue = YSL(@"尚未启用。填写密钥后点“保存并使用”。");
 }
 
 - (void)providerChanged:(id)sender {
@@ -118,6 +165,7 @@ static NSString *YSTrimmedInput(NSString *text) {
 - (void)setBusy:(BOOL)busy {
     if (self.busyChanged) self.busyChanged(busy);
     self.providers.enabled = self.model.enabled = self.secret.enabled = self.save.enabled = !busy;
+    self.effort.enabled = !busy && self.effort.numberOfItems > 1;
     self.remove.enabled = !busy && YSConfiguredModel(self.providers.selectedItem.representedObject).length > 0;
 }
 
@@ -145,6 +193,9 @@ static NSString *YSTrimmedInput(NSString *text) {
         [self showProblem:YSL(@"请检查 API Key，密钥中不能有空格或换行。")];
         return;
     }
+    // Programmatic changes need not send a field editor notification.
+    if (![model isEqual:self.effortModel]) [self reloadEffort];
+    NSString *level = self.effort.selectedItem.representedObject;
     [self setBusy:YES];
     void (^saved)(OSStatus) = ^(OSStatus status) {
         [self setBusy:NO];
@@ -154,6 +205,8 @@ static NSString *YSTrimmedInput(NSString *text) {
             return;
         }
         [YSPreferences() setObject:model forKey:[@"optimizerModel." stringByAppendingString:identifier]];
+        if (YSEffortLevels(identifier, model).count)
+            [YSPreferences() setObject:level forKey:YSEffortKey(identifier, model)];
         [YSPreferences() setObject:identifier forKey:@"optimizerProvider"];
         [self loadSelection];
         self.status.textColor = NSColor.systemGreenColor;

@@ -12,8 +12,8 @@ Please avoid posting notes, credentials, private paths, or input method configur
 
 ## 可选的提示词优化 · Optional prompt optimization
 
-配置后点星星会将当前窗口全文、固定编辑规则和模型 ID 直接发到所选服务商的 HTTPS 接口，API Key 仅用于该服务商的请求认证。没有自动优化、对话历史、工具调用或读取其他笔记的步骤。请求禁止重定向。密钥按服务商保存在本机钥匙串，可在设置中删除。优化偏好记录服务商、模型 ID 和是否预览，请勿将密钥填入模型栏。
+配置后点星星会将当前窗口全文、固定编辑规则、模型 ID 和适用的思考参数直接发到所选服务商的 HTTPS 接口，API Key 仅用于该服务商的请求认证。没有自动优化、对话历史、工具调用或读取其他笔记的步骤。请求禁止重定向。密钥按服务商保存在本机钥匙串，可在设置中删除。优化偏好记录服务商、模型 ID、各模型的思考等级和是否预览，请勿将密钥填入模型栏。
 
 发出前移除敏感信息。默认直接替换当前窗口的正文，按 ⌘Z 撤销。可在设置中开启替换前预览。取消会阻止本次结果写回，已送达的内容无法撤回。账户计费和数据保留由服务商决定。模型可能改错要求，使用前请核对。若泄露密钥，请在服务商后台撤销并更换。
 
-After setup, clicking the stars sends the entire current editor, editing rules and model ID over HTTPS to the selected provider. Keys are stored per provider in macOS Keychain and can be removed in Settings. Keep keys out of the model field. Requests have no tools, redirects or conversation history. Remove sensitive text first. Revisions replace the current text by default. Press ⌘Z to undo or turn on preview in Settings. Canceling cannot recall a request that reached the provider. Provider billing and retention terms apply. Review the revision before using it. Revoke and replace any exposed key with your provider.
+After setup, clicking the stars sends the entire current editor, editing rules, model ID and any applicable reasoning parameters over HTTPS to the selected provider. Keys are stored per provider in macOS Keychain and can be removed in Settings. Keep keys out of the model field. Requests have no tools, redirects or conversation history. Remove sensitive text first. Revisions replace the current text by default. Press ⌘Z to undo or turn on preview in Settings. Canceling cannot recall a request that reached the provider. Provider billing and retention terms apply. Review the revision before using it. Revoke and replace any exposed key with your provider.

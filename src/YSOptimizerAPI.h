@@ -1,3 +1,5 @@
+#import "YSOptimizerEffort.h"
+
 // The selected provider fixes the destination. A model name is only JSON data.
 static NSArray<NSDictionary<NSString *, NSString *> *> *YSOptimizerProviders(void) {
     return @[
@@ -35,7 +37,8 @@ static BOOL YSValidAPIKey(NSString *key) {
     return YES;
 }
 
-static NSMutableURLRequest *YSOptimizerBuildRequest(NSString *providerID, NSString *model, NSString *key, NSString *original) {
+static NSMutableURLRequest *YSOptimizerBuildRequest(NSString *providerID, NSString *model, NSString *effort,
+                                                      NSString *key, NSString *original) {
     NSDictionary *profile = nil;
     for (NSDictionary *item in YSOptimizerProviders()) {
         if ([item[@"id"] isEqual:providerID]) { profile = item; break; }
@@ -51,12 +54,7 @@ static NSMutableURLRequest *YSOptimizerBuildRequest(NSString *providerID, NSStri
     } else {
         body[@"messages"] = @[@{@"role":@"system", @"content":rules}, @{@"role":@"user", @"content":original}];
     }
-    // Vendors differ even on the shape of the thinking switch. Leave custom models at their defaults.
-    if ([model isEqual:profile[@"model"]]) {
-        if ([providerID isEqual:@"openai"]) body[@"reasoning"] = @{@"effort":@"low"};
-        if ([providerID isEqual:@"kimi"] || [providerID isEqual:@"glm"]) body[@"reasoning_effort"] = @"low";
-        if ([providerID isEqual:@"deepseek"] || [providerID isEqual:@"doubao"]) body[@"thinking"] = @{@"type":@"disabled"};
-    }
+    YSApplyEffort(body, providerID, effort);
     NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:profile[@"url"]]];
     request.HTTPMethod = @"POST";
     request.HTTPShouldHandleCookies = NO;
@@ -126,7 +124,7 @@ static void (^YSOptimizerNextFixture)(NSMutableURLRequest *, NSURLSessionConfigu
 @interface YSOptimizerRequest : NSObject <NSURLSessionDataDelegate>
 - (void)startAccount:(NSString *)account model:(NSString *)model text:(NSString *)original
               canSend:(BOOL (^)(void))canSend completion:(YSOptimizerCompletion)completion;
-- (void)startProvider:(NSString *)providerID model:(NSString *)model key:(NSString *)key
+- (void)startProvider:(NSString *)providerID model:(NSString *)model effort:(NSString *)effort key:(NSString *)key
                  text:(NSString *)original completion:(YSOptimizerCompletion)completion;
 - (void)cancel;
 @end
@@ -159,25 +157,26 @@ static void (^YSOptimizerNextFixture)(NSMutableURLRequest *, NSURLSessionConfigu
     // Cancelling while a Keychain authorization prompt is open must also prevent the HTTP request.
     [self cancel];
     NSUInteger pending = _generation;
+    NSString *effort = YSConfiguredEffort(account, model);
     [YSOptimizerKeys readAccount:account completion:^(NSString *key, OSStatus status) {
         if (pending != self->_generation) return;
         if (canSend && !canSend()) { completion(nil, @"changed"); return; }
         if (status != errSecSuccess || !key.length) { completion(nil, @"key"); return; }
-        [self startProvider:account model:model key:key text:original completion:completion];
+        [self startProvider:account model:model effort:effort key:key text:original completion:completion];
     }];
 }
 
-- (void)startProvider:(NSString *)providerID model:(NSString *)model key:(NSString *)key
+- (void)startProvider:(NSString *)providerID model:(NSString *)model effort:(NSString *)effort key:(NSString *)key
                  text:(NSString *)original completion:(YSOptimizerCompletion)completion {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            [self startProvider:providerID model:model key:key text:original completion:completion];
+            [self startProvider:providerID model:model effort:effort key:key text:original completion:completion];
         });
         return;
     }
     [self cancel];
     _completion = [completion copy];
-    NSMutableURLRequest *request = YSOptimizerBuildRequest(providerID, model, key, original);
+    NSMutableURLRequest *request = YSOptimizerBuildRequest(providerID, model, effort, key, original);
     BOOL isolated = YSIsolated();
     if (!request || (isolated && !YSOptimizerNextFixture)) {
         if (isolated) YSOptimizerNextFixture = nil;

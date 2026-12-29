@@ -43,10 +43,98 @@
             [form.providers selectItemAtIndex:0];
             [form providerChanged:nil];
             printf("optimizerSetup=%d optimizerScopedKey=%d\n", saved,scoped);
-            [self.settingsWindow close];
-            [self checkInlineQuick];
+            [self checkOptimizerEffort];
         }];
     });
+}
+
+- (void)checkOptimizerEffort {
+    YSOptimizerSettings *form = self.optimizerSettings;
+    void (^typeModel)(NSString *) = ^(NSString *model) {
+        [self.settingsWindow makeFirstResponder:form.model];
+        NSTextView *editor = (NSTextView *)form.model.currentEditor;
+        [editor insertText:model replacementRange:NSMakeRange(0, editor.string.length)];
+    };
+    BOOL initial = [form.effort.selectedItem.representedObject isEqual:@"low"] &&
+        [form.effort indexOfItemWithRepresentedObject:@"none"] >= 0;
+    typeModel(@"unknown-deployment");
+    BOOL unknown = !form.effort.enabled && form.effort.numberOfItems == 1 &&
+        [form.effort.selectedItem.representedObject isEqual:@"default"];
+    typeModel(@"gpt-6.3-astra");
+    BOOL astra = form.effort.enabled && [form.effort.selectedItem.representedObject isEqual:@"low"] &&
+        [[form.effort.itemArray valueForKey:@"representedObject"]
+            isEqual:@[@"low", @"medium", @"high", @"xhigh", @"max", @"default"]];
+    [form.effort selectItemAtIndex:[form.effort indexOfItemWithRepresentedObject:@"xhigh"]];
+    form.secret.stringValue = @"invalid key";
+    [form.save performClick:nil];
+    BOOL guarded = form.save.enabled && [YSConfiguredEffort(@"openai", @"gpt-6.3-astra") isEqual:@"low"];
+    form.secret.stringValue = @"";
+    [form.save performClick:nil];
+    BOOL busy = !form.save.enabled && !form.effort.enabled;
+    [self waitForOptimizer:^BOOL{ return form.save.enabled; } tries:100 then:^{
+        BOOL saved = [YSConfiguredModel(@"openai") isEqual:@"gpt-6.3-astra"] &&
+            [YSConfiguredEffort(@"openai", @"gpt-6.3-astra") isEqual:@"xhigh"] &&
+            [form.status.stringValue containsString:YSEffortTitle(@"xhigh")];
+        typeModel(@"gpt-6.2-sol");
+        BOOL separate = [form.effort.selectedItem.representedObject isEqual:@"low"];
+        [form.effort selectItemAtIndex:[form.effort indexOfItemWithRepresentedObject:@"default"]];
+        [form.save performClick:nil];
+        [self waitForOptimizer:^BOOL{ return form.save.enabled; } tries:100 then:^{
+            BOOL modelDefault = [YSConfiguredModel(@"openai") isEqual:@"gpt-6.2-sol"] &&
+                [YSConfiguredEffort(@"openai", @"gpt-6.2-sol") isEqual:@"default"];
+            typeModel(@" gpt-6.3-astra ");
+            BOOL remembered = [form.effort.selectedItem.representedObject isEqual:@"xhigh"];
+            [form.save performClick:nil];
+            [self waitForOptimizer:^BOOL{ return form.save.enabled; } tries:100 then:^{
+                YSOptimizerSettings *reloaded = [YSOptimizerSettings new];
+                [reloaded sections];
+                BOOL restored = [reloaded.model.stringValue isEqual:@"gpt-6.3-astra"] &&
+                    [reloaded.effort.selectedItem.representedObject isEqual:@"xhigh"] &&
+                    [YSConfiguredEffort(@"openai", @"gpt-6.2-sol") isEqual:@"default"];
+                printf("optimizerEffortMenu=%d optimizerEffortSaved=%d optimizerEffortRestored=%d\n",
+                    initial && unknown && astra, guarded && busy && saved, separate && modelDefault && remembered && restored);
+                [self checkMissingOptimizerKey];
+            }];
+        }];
+    }];
+}
+
+- (void)checkMissingOptimizerKey {
+    // Simulate a previously configured account whose Keychain entry is gone.
+    YSOptimizerSettings *form = self.optimizerSettings;
+    [YSPreferences() setObject:@"kimi-k3" forKey:@"optimizerModel.kimi"];
+    [form.providers selectItemAtIndex:[form.providers indexOfItemWithRepresentedObject:@"kimi"]];
+    [form providerChanged:nil];
+    BOOL menu = [[form.effort.itemArray valueForKey:@"representedObject"]
+        isEqual:@[@"low", @"high", @"max", @"default"]];
+    [form.effort selectItemAtIndex:[form.effort indexOfItemWithRepresentedObject:@"max"]];
+    [form.save performClick:nil];
+    BOOL pending = !form.save.enabled;
+    [self waitForOptimizer:^BOOL{ return form.save.enabled; } tries:100 then:^{
+        BOOL intact = [YSActiveProvider()[@"id"] isEqual:@"openai"] &&
+            [YSConfiguredEffort(@"kimi", @"kimi-k3") isEqual:@"low"] &&
+            [YSConfiguredEffort(@"openai", @"gpt-6.3-astra") isEqual:@"xhigh"] &&
+            form.effort.enabled && [form.status.textColor isEqual:NSColor.systemRedColor];
+        printf("optimizerEffortFailedSave=%d\n",menu && pending && intact);
+        [YSPreferences() removeObjectForKey:@"optimizerModel.kimi"];
+        [form.providers selectItemAtIndex:0];
+        [form providerChanged:nil];
+        [self.settingsWindow close];
+        [self checkInlineQuick];
+    }];
+}
+
+- (void)mockAstraResult:(NSString *)result {
+    YSOptimizerMockNextSuccess(result);
+    void (^fixture)(NSMutableURLRequest *, NSURLSessionConfiguration *) = YSOptimizerNextFixture;
+    YSOptimizerNextFixture = ^(NSMutableURLRequest *request, NSURLSessionConfiguration *config) {
+        NSDictionary *body = [NSJSONSerialization JSONObjectWithData:request.HTTPBody options:0 error:nil];
+        if (![body[@"model"] isEqual:@"gpt-6.3-astra"] || ![body[@"reasoning"][@"effort"] isEqual:@"xhigh"]) {
+            fprintf(stderr, "The editor did not use the saved model and reasoning level.\n");
+            exit(EXIT_FAILURE);
+        }
+        fixture(request, config);
+    };
 }
 
 - (BOOL)performOptimizerUndo:(YSMarkdownTextView *)editor redo:(BOOL)redo {
@@ -66,7 +154,7 @@
     NSString *result = @"## 采购清单\n\n- [x] 买茶\n- [ ] 买杯子";
     [view insertText:source replacementRange:NSMakeRange(0,view.string.length)];
     view.selectedRange = NSMakeRange(2,3);
-    YSOptimizerMockNextSuccess(result);
+    [self mockAstraResult:result];
     NSButton *star = self.panel.starButton;
     [star performClick:nil];
     [self.panel.contentView layoutSubtreeIfNeeded];
@@ -149,7 +237,7 @@
     NSString *source = @"请整理这张便签", *result = @"## 待整理的事项\n\n- [ ] 喝茶";
     note.textView.string = source;
     NSString *other = [self.textView.string copy];
-    YSOptimizerMockNextSuccess(result);
+    [self mockAstraResult:result];
     [note.panel.starButton performClick:nil];
     [self.panel makeKeyAndOrderFront:nil];
     [self waitForOptimizer:^BOOL{ return !note.panel.inlineRequest && !self.stickySaveTimer.isValid; } tries:120 then:^{
@@ -186,7 +274,7 @@
     self.textView.string = source;
     self.textView.selectedRange = NSMakeRange(1,2);
     [self updatePanelSizeForContent];
-    YSOptimizerMockNextSuccess(result);
+    [self mockAstraResult:result];
     [self.panel.starButton performClick:nil];
     YSOptimizerPanel *preview = self.panel.optimizer;
     [self waitForOptimizer:^BOOL{ return preview.resultCopyButton.enabled; } tries:120 then:^{

@@ -3720,7 +3720,7 @@ static BOOL YSIsolatedEditorCheckRequested(NSArray<NSString *> *arguments) {
     [self cancelHotkeyCapture];
     [self.settingsTabView selectTabViewItemAtIndex:self.settingsPageControl.selectedSegment];
     BOOL prompts = self.settingsPageControl.selectedSegment == 2;
-    self.settingsFooter.stringValue = prompts ? YSL(@"点“保存并使用”切换模型") : YSL(@"修改立即生效");
+    self.settingsFooter.stringValue = prompts ? YSL(@"点“保存并使用”应用模型和思考等级") : YSL(@"修改立即生效");
     self.settingsDone.keyEquivalent = prompts ? @"" : @"\r";
     self.optimizerSettings.save.keyEquivalent = prompts ? @"\r" : @"";
 }
