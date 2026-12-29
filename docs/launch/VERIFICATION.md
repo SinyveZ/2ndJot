@@ -1,3 +1,12 @@
+# 2ndJot v1.9.3 · GitHub 正式版下载核验
+
+2026-12-30（北京时间），[v1.9.3 正式版](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3) 已发布。标签指向 [`881c6db`](https://github.com/SinyveZ/2ndJot/commit/881c6db9c4db8d77d9d089886cfd0e936745df7e)，发布时 `main` 同步至该提交。[最新版本入口](https://github.com/SinyveZ/2ndJot/releases/latest) 跳转至 v1.9.3。原有 v1.6.0 保留在历史版本中。
+
+- [GitHub Actions 第 12 次运行](https://github.com/SinyveZ/2ndJot/actions/runs/52566812545) 在发布前对该提交检查通过。机器为 macOS 26.7.3、SDK 26.5、arm64。检查涵盖 272 个双语资源键、构建、严格验签、内置资源比对、两组几何检查和中英文各一次隔离保存。原任务排队期间启动的两项备用检查在此后取消，未用作通过依据。
+- 从本地待上传的应用 ZIP 解压并在 macOS 27.2.1 上运行 `./tools/check.sh`。中英文各 31 个场景、后台草稿保留、双语资源和两组几何检查全部通过。
+- 发布后未登录下载[应用](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-arm64.zip)、[源码](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-source.zip)和[校验清单](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-SHA256SUMS.txt)，均返回 HTTP 200。三份文件与上传件逐字节一致，两个 ZIP 均通过 SHA-256 和解压检查。发布说明、附件列表和两份 README 均已核对。
+- 下载应用为 1.9.3 / build 26、arm64，最低部署版本 macOS 13。严格验签通过。源码包的 123 个文件与标签提交一致，解压重建后程序和资源与下载应用及本机安装版一致。从下载应用制作隔离副本，中英文各一次 Markdown 保存和 `--optimizer-check` 通过。提示词检查使用模拟回复，未调用真实账户。应用采用 ad-hoc 签名，未经 Apple 公证，另一台 Mac 的首次安装仍未实测。
+
 # 2ndJot 1.9.3 · 按模型保存思考等级
 
 2026-12-29，macOS 27.2.1，Apple Silicon，clang 和 SDK 27.3，build 26。
