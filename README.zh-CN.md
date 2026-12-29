@@ -11,9 +11,9 @@
   <a href="#prompt-zh">看看这段口述整理后的样子 ↓</a>
 </p>
 
-> **[1.9.2 源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** 默认在原窗口优化提示词，按 **⌘Z** 即可还原。也支持 Markdown 待办、全文复制和便签原位恢复。[从源码构建](#build-mac)即可使用。
+> **[下载双轨记 v1.9.3](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-arm64.zip)** · Apple Silicon Mac · macOS 13 或更新版本
 >
-> **[下载 v1.6.0 安装包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip)** 可直接使用速记、便签和 Markdown 存盘，尚未包含上述新功能。
+> 这个版本可以按模型保存思考等级，也支持在原窗口优化提示词、用 ⌘Z 撤销和编辑 Markdown 待办。[安装说明](#build-mac) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3) · [源码](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-source.zip)
 
 ## 为什么做双轨记
 
@@ -83,16 +83,16 @@
 
 <a name="build-mac"></a>
 
-**从源码构建**　准备好 clang、macOS 26 或更新的 SDK 和 Python 3。[下载当前源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)并解压，在项目根目录运行以下命令。更多细节见[构建说明](docs/DEVELOPMENT.md)。
+**安装 v1.9.3**　[下载 Apple Silicon 安装包](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-arm64.zip)，适用于 macOS 13 或更新版本。升级前先退出旧版。解压后将 `2ndJot.app` 拖入“应用程序”文件夹。安装包未经 Apple 公证，若首次打开被 macOS 拦截，可参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+
+[SHA-256 校验值](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-SHA256SUMS.txt) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3) · [历史版本](https://github.com/SinyveZ/2ndJot/releases)
+
+**从源码构建**　准备好 clang、macOS 26 或更新的 SDK 和 Python 3。[下载 v1.9.3 源码](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-source.zip)并解压，在项目根目录运行以下命令。更多细节见[构建说明](docs/DEVELOPMENT.md)。
 
 ```sh
 ./build.sh
 open /private/tmp/YinSu-build/2ndJot.app
 ```
-
-**使用已发布的 v1.6.0**　适用于 Apple Silicon Mac，最低系统版本为 macOS 13。解压后将 `2ndJot.app` 放入“应用程序”文件夹。安装包尚未经过 Apple 公证，首次打开若被 macOS 拦截，可参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
-
-[下载 v1.6.0](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip) · [v1.6.0 源码包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-source.zip) · [SHA-256 校验值](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-SHA256SUMS.txt) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
 
 **第一次打开**　右键点菜单栏图标，在 **设置 → 通用 → 保存位置** 选择 Obsidian 库或库内文件夹。只用便签可以跳过这一步。按 **⌃⇧Space** 打开快捷框，按 **Esc** 或再按一次快捷键退出。
 

@@ -13,9 +13,9 @@
   <a href="#prompt-zh">看看这段口述整理后的样子 ↓</a>
 </p>
 
-> **[1.9.2 源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** 默认在原窗口优化提示词，按 **⌘Z** 即可还原。也支持 Markdown 待办、全文复制和便签原位恢复。[从源码构建](#build-mac)即可使用。
+> **[下载双轨记 v1.9.3](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-arm64.zip)** · Apple Silicon Mac · macOS 13 或更新版本
 >
-> **[下载 v1.6.0 安装包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip)** 可直接使用速记、便签和 Markdown 存盘，尚未包含上述新功能。
+> 这个版本可以按模型保存思考等级，也支持在原窗口优化提示词、用 ⌘Z 撤销和编辑 Markdown 待办。[安装说明](#build-mac) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3) · [源码](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-source.zip)
 
 ## 为什么做双轨记
 
@@ -85,16 +85,16 @@
 
 <a name="build-mac"></a>
 
-**从源码构建**　准备好 clang、macOS 26 或更新的 SDK 和 Python 3。[下载当前源码](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)并解压，在项目根目录运行以下命令。更多细节见[构建说明](docs/DEVELOPMENT.md)。
+**安装 v1.9.3**　[下载 Apple Silicon 安装包](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-arm64.zip)，适用于 macOS 13 或更新版本。升级前先退出旧版。解压后将 `2ndJot.app` 拖入“应用程序”文件夹。安装包未经 Apple 公证，若首次打开被 macOS 拦截，可参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
+
+[SHA-256 校验值](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-SHA256SUMS.txt) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3) · [历史版本](https://github.com/SinyveZ/2ndJot/releases)
+
+**从源码构建**　准备好 clang、macOS 26 或更新的 SDK 和 Python 3。[下载 v1.9.3 源码](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-source.zip)并解压，在项目根目录运行以下命令。更多细节见[构建说明](docs/DEVELOPMENT.md)。
 
 ```sh
 ./build.sh
 open /private/tmp/YinSu-build/2ndJot.app
 ```
-
-**使用已发布的 v1.6.0**　适用于 Apple Silicon Mac，最低系统版本为 macOS 13。解压后将 `2ndJot.app` 放入“应用程序”文件夹。安装包尚未经过 Apple 公证，首次打开若被 macOS 拦截，可参考 [Apple 官方说明](https://support.apple.com/zh-cn/102445)。
-
-[下载 v1.6.0](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip) · [v1.6.0 源码包](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-source.zip) · [SHA-256 校验值](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-SHA256SUMS.txt) · [发布说明](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
 
 **第一次打开**　右键点菜单栏图标，在 **设置 → 通用 → 保存位置** 选择 Obsidian 库或库内文件夹。只用便签可以跳过这一步。按 **⌃⇧Space** 打开快捷框，按 **Esc** 或再按一次快捷键退出。
 
@@ -125,9 +125,9 @@ open /private/tmp/YinSu-build/2ndJot.app
   <a href="#prompt-en">See how this draft reads after one click ↓</a>
 </p>
 
-> **[Source version 1.9.2](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip)** revises prompts in place by default. Press **⌘Z** to undo. It also includes Markdown checklists, Copy All Text and improved sticky note positioning after restart. [Build it on your Mac](#build-en).
+> **[Download 2ndJot v1.9.3](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-arm64.zip)** · Apple Silicon Mac · macOS 13 or later
 >
-> **[Download v1.6.0 for Mac](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip)** for quick capture, sticky notes and Markdown files. This download predates the features above.
+> Save a reasoning level for each model, revise prompts in place, undo with ⌘Z and edit Markdown checklists. [Installation](#build-en) · [Release notes](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3) · [Source](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-source.zip)
 
 ## Why I built 2ndJot
 
@@ -197,18 +197,18 @@ Both editors style headings, bold, italics, strikethrough, code, quotes, lists a
 
 <a name="build-en"></a>
 
-**Build from source** with clang, a macOS 26 or newer SDK and Python 3. [Download the current source](https://github.com/SinyveZ/2ndJot/archive/refs/heads/main.zip), unzip it and run these commands in the project directory. See the [build instructions](docs/DEVELOPMENT.md) for details.
+<a name="compatibility-and-first-launch"></a>
+
+**Install v1.9.3** on an Apple Silicon Mac running macOS 13 or later. [Download the app](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-arm64.zip) and quit any older version. Unzip the package and drag `2ndJot.app` into Applications. Apple has not notarized the app. If macOS blocks it on first launch, see [Apple’s instructions](https://support.apple.com/en-us/102445).
+
+[SHA-256 checksums](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-SHA256SUMS.txt) · [Release notes](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3) · [Previous versions](https://github.com/SinyveZ/2ndJot/releases)
+
+**Build from source** with clang, a macOS 26 or newer SDK and Python 3. [Download the v1.9.3 source](https://github.com/SinyveZ/2ndJot/releases/download/v1.9.3/2ndJot-1.9.3-source.zip), unzip it and run these commands in the project directory. See the [build instructions](docs/DEVELOPMENT.md) for details.
 
 ```sh
 ./build.sh
 open /private/tmp/YinSu-build/2ndJot.app
 ```
-
-<a name="compatibility-and-first-launch"></a>
-
-**Install the published v1.6.0** on an Apple Silicon Mac running macOS 13 or later. Unzip the package and move `2ndJot.app` to Applications. Apple has not notarized the package. If macOS blocks it on first launch, see [Apple’s instructions](https://support.apple.com/en-us/102445).
-
-[Download v1.6.0](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-arm64.zip) · [v1.6.0 source ZIP](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-source.zip) · [SHA-256 checksums](https://github.com/SinyveZ/2ndJot/releases/download/v1.6.0/2ndJot-1.6.0-SHA256SUMS.txt) · [Release notes](https://github.com/SinyveZ/2ndJot/releases/tag/v1.6.0)
 
 **On first launch**, right-click the menu bar icon and choose an Obsidian vault or a folder inside it in **Settings → General → Save Location**. Skip this step if you only need sticky notes. Press **Control + Shift + Space** to open Quick Capture. Press **Esc** or the shortcut again to close it.
 

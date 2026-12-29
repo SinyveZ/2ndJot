@@ -1,6 +1,6 @@
 # Changelog · 更新日志
 
-## 1.9.3（本地构建，build 26，2026-12-29）
+## [1.9.3](https://github.com/SinyveZ/2ndJot/releases/tag/v1.9.3)（build 26，2026-12-30）
 
 - 在“设置 → 提示词”按模型选择思考等级。支持低档的模型默认选低，点“保存并使用”后分别记住。DeepSeek 和豆包的预填模型从关闭思考改为低档，仍可手动关闭。未识别的模型 ID 使用服务商默认设置。
 - Settings → Prompts now remembers the reasoning level for each provider and model. Low is the initial setting where supported, including the suggested DeepSeek and Doubao models that previously had thinking off. Unrecognized model IDs use the provider default.
